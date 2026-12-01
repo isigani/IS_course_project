@@ -1,0 +1,19 @@
+server:
+  port: ${PORT:19080}
+
+spring:
+  application:
+    name: sharely-core
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/studs}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+
+logging:
+  structured:
+    format:
+      console: ru.itmo.sharely.common.logging.JsonLogFormatter
