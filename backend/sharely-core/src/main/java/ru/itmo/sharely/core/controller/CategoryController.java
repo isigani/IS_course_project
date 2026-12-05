@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.CategoryDto;
-import ru.itmo.sharely.core.service.CategoryService;
+import ru.itmo.sharely.core.service.catalog.CategoryService;
 
 @RestController
 @RequestMapping("/api/categories")

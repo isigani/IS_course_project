@@ -18,8 +18,6 @@ public class ReviewService extends CrudService<Review, Long, ReviewDto.Request, 
         review.setRentalId(request.rentalId());
         review.setScore(request.score());
         review.setText(request.text());
-        if (request.hidden() != null) {
-            review.setHidden(request.hidden());
-        }
+        setIfPresent(request.hidden(), review::setHidden);
     }
 }

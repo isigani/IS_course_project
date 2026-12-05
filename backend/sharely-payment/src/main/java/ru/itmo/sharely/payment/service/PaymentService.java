@@ -18,10 +18,8 @@ public class PaymentService extends CrudService<Payment, Long, PaymentDto.Reques
         payment.setRentalId(request.rentalId());
         payment.setType(request.type());
         payment.setAmount(request.amount());
-        if (request.status() != null) {
-            payment.setStatus(request.status());
-        }
-        payment.setRefundOf(request.refundOfId() != null ? find(Payment.class, request.refundOfId()) : null);
+        setIfPresent(request.status(), payment::setStatus);
+        payment.setRefundOf(findOrNull(Payment.class, request.refundOfId()));
         payment.setStripePaymentId(request.stripePaymentId());
         payment.setIdempotencyKey(request.idempotencyKey());
         payment.setCardLast4(request.cardLast4());

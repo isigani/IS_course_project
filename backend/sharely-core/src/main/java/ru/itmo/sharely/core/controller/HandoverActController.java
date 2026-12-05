@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.HandoverActDto;
-import ru.itmo.sharely.core.service.HandoverActService;
+import ru.itmo.sharely.core.service.rental.HandoverActService;
 
 @RestController
 @RequestMapping("/api/acts")

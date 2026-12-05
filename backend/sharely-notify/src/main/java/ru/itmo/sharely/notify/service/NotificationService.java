@@ -20,9 +20,7 @@ public class NotificationService extends CrudService<Notification, Long, Notific
         notification.setType(request.type());
         notification.setTitle(request.title());
         notification.setBody(request.body());
-        if (request.status() != null) {
-            notification.setStatus(request.status());
-        }
+        setIfPresent(request.status(), notification::setStatus);
         notification.setReadAt(request.readAt());
     }
 }

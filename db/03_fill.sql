@@ -38,7 +38,7 @@ INSERT INTO pickup_point (id, name, address, work_hours) VALUES
 
 INSERT INTO app_user (id, full_name, email, phone, password_hash, role, email_verified, created_at)
 SELECT id, full_name, email, phone,
-       '$2a$10$' || SUBSTR(MD5(email) || MD5(phone), 1, 53), role, TRUE, NOW() - (id * 7 || ' days')::INTERVAL
+       '$2a$10$ya8djO18Grzgijx1BkXWP.W9l4KRMTM20Uf6jcYRZZUlfAjgDm13C', role, TRUE, NOW() - (id * 7 || ' days')::INTERVAL
 FROM (VALUES
     (1,  'Смирнов Олег Петрович',      'admin@sharely.ru',       '+79110000001', 'ADMIN'),
     (2,  'Козлова Анна Сергеевна',     'manager@sharely.ru',     '+79110000002', 'MANAGER'),

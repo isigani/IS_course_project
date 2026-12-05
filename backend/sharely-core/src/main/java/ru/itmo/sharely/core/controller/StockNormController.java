@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.StockNormDto;
 import ru.itmo.sharely.core.entity.StockNorm;
-import ru.itmo.sharely.core.service.StockNormService;
+import ru.itmo.sharely.core.service.fleet.StockNormService;
 
 @RestController
 @RequestMapping("/api/stock-norms")

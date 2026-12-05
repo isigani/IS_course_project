@@ -333,6 +333,69 @@ CREATE UNIQUE INDEX transfer_active_unit_uq ON sharely_core.transfer (unit_id)
 CREATE UNIQUE INDEX review_visible_uq ON sharely_rating.review (rental_id)
     WHERE NOT hidden;
 
+CREATE FUNCTION sharely_core.get_setting_num(p_key VARCHAR) RETURNS NUMERIC AS $$
+    SELECT value::NUMERIC FROM sharely_core.setting WHERE key = p_key;
+$$ LANGUAGE sql STABLE;
+
+CREATE FUNCTION sharely_core.free_units(p_model BIGINT, p_point BIGINT, p_start DATE, p_end DATE)
+RETURNS SETOF sharely_core.equipment_unit AS $$
+    SELECT u.*
+    FROM sharely_core.equipment_unit AS u
+    WHERE u.model_id = p_model
+      AND u.point_id = p_point
+      AND u.status IN ('READY', 'RENTED', 'INSPECTION')
+      AND NOT EXISTS (
+          SELECT 1 FROM sharely_core.rental AS r
+          WHERE r.unit_id = u.id
+            AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
+            AND r.start_date <= p_end + 1 AND r.end_date + 1 >= p_start)
+    ORDER BY u.id;
+$$ LANGUAGE sql STABLE;
+
+CREATE FUNCTION sharely_core.search_models(p_start DATE, p_end DATE, p_category BIGINT DEFAULT NULL,
+                                           p_point BIGINT DEFAULT NULL, p_max_rate NUMERIC DEFAULT NULL,
+                                           p_text VARCHAR DEFAULT NULL)
+RETURNS TABLE (model_id BIGINT, name VARCHAR, daily_rate NUMERIC, cost_class CHAR,
+               free_count BIGINT, avg_score NUMERIC) AS $$
+    SELECT m.id, m.name, m.daily_rate, m.cost_class,
+           (SELECT COUNT(*) FROM sharely_core.equipment_unit AS u
+            WHERE u.model_id = m.id
+              AND (p_point IS NULL OR u.point_id = p_point)
+              AND u.status IN ('READY', 'RENTED', 'INSPECTION')
+              AND NOT EXISTS (
+                  SELECT 1 FROM sharely_core.rental AS r
+                  WHERE r.unit_id = u.id AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
+                    AND r.start_date <= p_end + 1 AND r.end_date + 1 >= p_start)),
+           (SELECT ROUND(AVG(rv.score), 1)
+            FROM sharely_rating.review AS rv
+            JOIN sharely_core.rental AS r ON r.id = rv.rental_id
+            JOIN sharely_core.equipment_unit AS u ON u.id = r.unit_id
+            WHERE u.model_id = m.id AND NOT rv.hidden)
+    FROM sharely_core.equipment_model AS m
+    WHERE m.published
+      AND (p_category IS NULL OR m.category_id = p_category)
+      AND (p_max_rate IS NULL OR m.daily_rate <= p_max_rate)
+      AND (p_text IS NULL OR LOWER(m.name) LIKE LOWER(p_text) || '%')
+    ORDER BY m.daily_rate;
+$$ LANGUAGE sql STABLE;
+
+CREATE PROCEDURE sharely_core.expire_unpaid_bookings() AS $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN SELECT id, client_id FROM sharely_core.rental
+             WHERE status = 'AWAITING_PAYMENT' AND expires_at < NOW()
+             FOR UPDATE SKIP LOCKED
+    LOOP
+        UPDATE sharely_core.rental SET status = 'CANCELLED' WHERE id = r.id;
+        UPDATE sharely_core.client_profile
+        SET booking_blocked_until = NOW() + MAKE_INTERVAL(mins =>
+            sharely_core.get_setting_num('booking.pause_minutes')::INTEGER)
+        WHERE id = r.client_id;
+    END LOOP;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE FUNCTION sharely_core.check_user_role() RETURNS trigger AS $$
 DECLARE
     v_user_id BIGINT;

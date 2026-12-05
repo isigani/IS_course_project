@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.RentalDto;
-import ru.itmo.sharely.core.service.RentalService;
+import ru.itmo.sharely.core.service.rental.RentalService;
 
 @RestController
 @RequestMapping("/api/rentals")

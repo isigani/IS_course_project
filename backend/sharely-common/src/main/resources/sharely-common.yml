@@ -1,0 +1,28 @@
+spring:
+  main:
+    banner-mode: off
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/studs}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
+logging:
+  charset:
+    console: UTF-8
+  structured:
+    format:
+      console: ru.itmo.sharely.common.logging.JsonLogFormatter
+
+sharely:
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    jwt-ttl: ${JWT_TTL:1h}
+    cors-origins: ${CORS_ORIGINS:http://localhost:5173}

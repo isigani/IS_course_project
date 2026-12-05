@@ -6,6 +6,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -19,7 +21,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ProblemDetail handleApi(ApiException e) {
-        return problem(e.getStatus(), e.getMessage());
+        return Problems.of(e.getStatus(), e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -27,14 +29,24 @@ public class ApiExceptionHandler {
         List<String> details = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .toList();
-        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "Ошибка проверки данных");
+        ProblemDetail problem = Problems.of(HttpStatus.BAD_REQUEST, "Ошибка проверки данных");
         problem.setProperty("details", details);
         return problem;
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ProblemDetail handleBadFormat(Exception e) {
-        return problem(HttpStatus.BAD_REQUEST, "Некорректный формат запроса");
+        return Problems.of(HttpStatus.BAD_REQUEST, "Некорректный формат запроса");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException e) {
+        return Problems.of(HttpStatus.FORBIDDEN, Problems.FORBIDDEN);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail handleAuthentication(AuthenticationException e) {
+        return Problems.of(HttpStatus.UNAUTHORIZED, Problems.UNAUTHORIZED);
     }
 
     @ExceptionHandler(DataAccessException.class)
@@ -44,17 +56,16 @@ public class ApiExceptionHandler {
             message = "Ошибка базы данных";
         }
         message = message.lines().findFirst().orElse(message).replaceFirst("^(ERROR|ОШИБКА):\\s*", "");
-        return problem(HttpStatus.CONFLICT, message);
+        return Problems.of(HttpStatus.CONFLICT, message);
     }
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleOther(Exception e) {
-        log.atError().setCause(e).log("Внутренняя ошибка сервера");
+        log.atError()
+                .setCause(e)
+                .addKeyValue("status", HttpStatus.INTERNAL_SERVER_ERROR.value())
+                .addKeyValue("exceptionType", e.getClass().getName())
+                .log("Внутренняя ошибка сервера");
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера");
-    }
-
-    private ProblemDetail problem(HttpStatus status, String message) {
-        log.atWarn().addKeyValue("status", status.value()).log(message);
-        return ProblemDetail.forStatusAndDetail(status, message);
     }
 }

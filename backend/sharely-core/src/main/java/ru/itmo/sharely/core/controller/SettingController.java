@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.SettingDto;
-import ru.itmo.sharely.core.service.SettingService;
+import ru.itmo.sharely.core.service.system.SettingService;
 
 @RestController
 @RequestMapping("/api/settings")

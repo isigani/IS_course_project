@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.EmployeePointDto;
 import ru.itmo.sharely.core.entity.EmployeePoint;
-import ru.itmo.sharely.core.service.EmployeePointService;
+import ru.itmo.sharely.core.service.user.EmployeePointService;
 
 @RestController
 @RequestMapping("/api/employee-points")

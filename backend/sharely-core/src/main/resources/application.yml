@@ -4,16 +4,47 @@ server:
 spring:
   application:
     name: sharely-core
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/studs}
-    username: ${DB_USER}
-    password: ${DB_PASSWORD}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: none
+  config:
+    import: classpath:sharely-common.yml
 
-logging:
-  structured:
-    format:
-      console: ru.itmo.sharely.common.logging.JsonLogFormatter
+sharely:
+  integration:
+    payment-url: ${PAYMENT_URL:http://localhost:19081}
+    rating-url: ${RATING_URL:http://localhost:19082}
+    notify-url: ${NOTIFY_URL:http://localhost:19083}
+    outbox:
+      poll-interval: 5s
+      batch-size: 50
+      max-attempts: 10
+      base-backoff: 10s
+      max-backoff: 30m
+
+resilience4j:
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
+        cancel-running-future: true
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - ru.itmo.sharely.core.integration.ServiceUnavailableException
+          - java.util.concurrent.TimeoutException
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - ru.itmo.sharely.core.integration.ServiceUnavailableException
+          - java.util.concurrent.TimeoutException

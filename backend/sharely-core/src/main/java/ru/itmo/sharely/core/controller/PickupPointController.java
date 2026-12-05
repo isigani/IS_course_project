@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.PickupPointDto;
-import ru.itmo.sharely.core.service.PickupPointService;
+import ru.itmo.sharely.core.service.catalog.PickupPointService;
 
 @RestController
 @RequestMapping("/api/points")

@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.common.CrudController;
 import ru.itmo.sharely.core.dto.DamagePriceDto;
-import ru.itmo.sharely.core.service.DamagePriceService;
+import ru.itmo.sharely.core.service.inspection.DamagePriceService;
 
 @RestController
 @RequestMapping("/api/damage-prices")

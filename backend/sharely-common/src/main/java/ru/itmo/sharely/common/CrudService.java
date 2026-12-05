@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -65,6 +66,16 @@ public abstract class CrudService<E, ID, REQ, RES> {
     protected <T> T find(Class<T> entityType, Object id) {
         return repository.findById(entityType, id)
                 .orElseThrow(() -> ApiException.notFound(entityType.getSimpleName(), id));
+    }
+
+    protected <T> T findOrNull(Class<T> entityType, Object id) {
+        return id == null ? null : find(entityType, id);
+    }
+
+    protected static <V> void setIfPresent(V value, Consumer<V> setter) {
+        if (value != null) {
+            setter.accept(value);
+        }
     }
 
     private void logChange(String message, E entity) {
