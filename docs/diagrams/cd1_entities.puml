@@ -1,0 +1,258 @@
+@startuml cd1_entities
+!include style.iuml
+hide methods
+
+package "ru.itmo.sharely.core.entity" {
+
+class AppUser {
+  -id : Long
+  -fullName : String
+  -email : String
+  -phone : String
+  -passwordHash : String
+  -role : Role
+  -emailVerified : Boolean
+  -blocked : Boolean
+}
+enum Role <<enum>> {
+  CLIENT
+  EMPLOYEE
+  TECHNICIAN
+  MANAGER
+  ADMIN
+}
+class TrustLevel {
+  -id : Integer
+  -code : String
+  -minRating : Integer
+  -maxRating : Integer
+  -depositCoef : BigDecimal
+  -maxDays : Integer
+  -maxActiveRentals : Integer
+  -maxCostClass : CostClass
+  -discountPercent : Integer
+}
+class ClientProfile {
+  -id : Long
+  -birthDate : LocalDate
+  -passportEncrypted : byte[]
+  -passportHash : String
+  -verification : Verification
+  -verifiedAt : OffsetDateTime
+  -rating : Integer
+  -debt : BigDecimal
+  -bookingBlockedUntil : OffsetDateTime
+  -pdConsentAt : OffsetDateTime
+}
+class PassportAccess {
+  -id : Long
+  -viewedAt : OffsetDateTime
+}
+class PickupPoint {
+  -id : Long
+  -name : String
+  -address : String
+  -workHours : String
+  -active : Boolean
+}
+class EmployeePoint {
+  -id : Key
+}
+class Category {
+  -id : Long
+  -name : String
+  -description : String
+}
+class EquipmentModel {
+  -id : Long
+  -name : String
+  -description : String
+  -specs : Map<String, Object>
+  -instructionUrl : String
+  -dailyRate : BigDecimal
+  -baseDeposit : BigDecimal
+  -costClass : CostClass
+  -buyoutAllowed : Boolean
+  -published : Boolean
+}
+class ModelPhoto {
+  -id : Long
+  -url : String
+  -sortOrder : Integer
+}
+class ChecklistItem {
+  -id : Long
+  -text : String
+  -sortOrder : Integer
+}
+class StockNorm {
+  -id : Key
+  -minStock : Integer
+}
+class EquipmentUnit {
+  -id : Long
+  -inventoryNumber : String
+  -status : Status
+  -buyoutPrice : BigDecimal
+}
+enum "EquipmentUnit.Status" as UnitStatus <<enum>> {
+  READY
+  RENTED
+  INSPECTION
+  REPAIR
+  TRANSFER_RESERVED
+  IN_TRANSIT
+  WRITTEN_OFF
+  SOLD
+}
+class Rental {
+  -id : Long
+  -startDate : LocalDate
+  -endDate : LocalDate
+  -deliveryType : DeliveryType
+  -deliveryAddress : String
+  -rentAmount : BigDecimal
+  -discountPercent : Integer
+  -depositAmount : BigDecimal
+  -penaltyAmount : BigDecimal
+  -status : Status
+  -pickupCode : String
+  -expiresAt : OffsetDateTime
+  -actualReturnAt : OffsetDateTime
+}
+enum "Rental.Status" as RentalStatus <<enum>> {
+  AWAITING_PAYMENT
+  CONFIRMED
+  ACTIVE
+  OVERDUE
+  INSPECTION
+  CLOSED
+  CANCELLED
+  NO_SHOW
+}
+class Buyout {
+  -id : Long
+  -price : BigDecimal
+  -rentCredit : BigDecimal
+  -depositCredit : BigDecimal
+  -status : Status
+}
+class HandoverAct {
+  -id : Long
+  -actType : Type
+  -completeness : String
+  -comment : String
+  -clientConfirmedAt : OffsetDateTime
+}
+class ActPhoto {
+  -id : Long
+  -url : String
+  -takenAt : OffsetDateTime
+}
+class Inspection {
+  -id : Long
+  -result : Result
+  -sanitized : Boolean
+  -comment : String
+  -startedAt : OffsetDateTime
+  -finishedAt : OffsetDateTime
+}
+class DamagePrice {
+  -id : Long
+  -name : String
+  -severity : Severity
+  -amount : BigDecimal
+  -active : Boolean
+}
+class DamageItem {
+  -id : Key
+  -quantity : Integer
+  -amount : BigDecimal
+  -photoUrl : String
+  -comment : String
+}
+class Transfer {
+  -id : Long
+  -status : Status
+  -reason : Reason
+  -createdAt : OffsetDateTime
+  -sentAt : OffsetDateTime
+  -receivedAt : OffsetDateTime
+}
+class Repair {
+  -id : Long
+  -reason : String
+  -sentAt : OffsetDateTime
+  -returnedAt : OffsetDateTime
+  -cost : BigDecimal
+  -workDone : String
+}
+class DepositDispute {
+  -id : Long
+  -reason : String
+  -claimedAmount : BigDecimal
+  -status : Status
+  -compensation : BigDecimal
+  -debtWrittenOff : BigDecimal
+  -resolution : String
+  -createdAt : OffsetDateTime
+  -resolvedAt : OffsetDateTime
+}
+class Setting {
+  -id : Long
+  -key : String
+  -value : String
+  -valueType : ValueType
+}
+class OutboxEvent {
+  -id : Long
+  -target : Target
+  -eventType : String
+  -payload : Map<String, Object>
+  -status : Status
+  -attempts : Integer
+  -nextAttemptAt : OffsetDateTime
+}
+}
+
+AppUser -- Role
+ClientProfile "0..1" --> "1" AppUser : user
+ClientProfile "*" --> "1" TrustLevel : trustLevel
+ClientProfile "*" --> "0..1" AppUser : verifiedBy
+PassportAccess "*" --> "1" ClientProfile : client
+PassportAccess "*" --> "1" AppUser : viewer
+PassportAccess "*" --> "1" Rental : rental
+EmployeePoint "*" --> "1" AppUser : user
+EmployeePoint "*" --> "1" PickupPoint : point
+EquipmentModel "*" --> "1" Category : category
+ModelPhoto "*" --> "1" EquipmentModel : model
+ChecklistItem "*" --> "1" EquipmentModel : model
+StockNorm "*" --> "1" EquipmentModel : model
+StockNorm "*" --> "1" PickupPoint : point
+EquipmentUnit "*" --> "1" EquipmentModel : model
+EquipmentUnit "*" --> "1" PickupPoint : point
+EquipmentUnit -- UnitStatus
+Rental "*" --> "1" ClientProfile : client
+Rental "*" --> "1" EquipmentUnit : unit
+Rental "*" --> "1" PickupPoint : point
+Rental -- RentalStatus
+Buyout "*" --> "1" Rental : rental
+HandoverAct "0..2" --> "1" Rental : rental
+HandoverAct "*" --> "1" AppUser : employee
+HandoverAct "*" --> "1" PickupPoint : point
+ActPhoto "*" --> "1" HandoverAct : act
+Inspection "0..1" --> "1" Rental : rental
+Inspection "*" --> "0..1" AppUser : technician
+DamageItem "*" --> "1" Inspection : inspection
+DamageItem "*" --> "1" DamagePrice : damagePrice
+Transfer "*" --> "1" EquipmentUnit : unit
+Transfer "*" --> "1" PickupPoint : fromPoint
+Transfer "*" --> "1" PickupPoint : toPoint
+Transfer "*" --> "0..1" AppUser : createdBy / sentBy / receivedBy
+Setting "*" --> "0..1" AppUser : updatedBy
+Repair "*" --> "1" EquipmentUnit : unit
+Repair "0..1" --> "0..1" Inspection : inspection
+Repair "*" --> "1" AppUser : sentBy / returnedBy
+DepositDispute "0..1" --> "1" Rental : rental
+DepositDispute "*" --> "0..1" AppUser : resolvedBy
+@enduml

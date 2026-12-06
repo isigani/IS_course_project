@@ -1,0 +1,178 @@
+@startuml cd3_operations
+!include style.iuml
+hide fields
+
+package "core.controller" {
+class OperationsController {
+  +findByCode(code) : List<RentalCard>
+  +issue(id, request) : Handover
+  +accept(id, request) : Handover
+  +passport(id) : ForStaff
+  +revealPassport(id) : ForStaff
+  +queue() : List<RentalCard>
+  +startInspection(id) : InspectionView
+  +addDamage(id, request) : InspectionView
+  +finish(id, request) : Settlement
+  +transfers() : List<TransferDto.Response>
+  +sendTransfer(id) : TransferDto.Response
+  +receiveTransfer(id) : TransferDto.Response
+  +createTransfer(request) : TransferDto.Response
+  +cancelTransfer(id) : TransferDto.Response
+  +repairs() : List<RepairDto.Response>
+  +sendToRepair(request) : RepairDto.Response
+  +completeRepair(id, request) : RepairDto.Response
+}
+class ProfileController {
+  +passport() : Mine
+  +submitPassport(request) : Mine
+}
+}
+
+package "core.service.operations" {
+class HandoverService {
+  +findByCode(code) : List<RentalCard>
+  +issue(rentalId, request) : Handover
+  +accept(rentalId, request) : Handover
+}
+class InspectionFlowService {
+  +queue() : List<RentalCard>
+  +start(rentalId) : InspectionView
+  +addDamage(inspectionId, request) : InspectionView
+  +finish(inspectionId, request) : Settlement
+}
+class TransferFlowService {
+  +page(pageable) : Page<TransferDto.Response>
+  +get(transferId) : TransferDto.Response
+  +create(request) : TransferDto.Response
+  +mine() : List<TransferDto.Response>
+  +send(transferId) : TransferDto.Response
+  +receive(transferId) : TransferDto.Response
+  +cancel(transferId) : TransferDto.Response
+}
+class RepairService {
+  +open() : List<RepairDto.Response>
+  +send(request) : RepairDto.Response
+  +fromInspection(inspection, reason) : Repair
+  +complete(repairId, request) : RepairDto.Response
+}
+class PointStaff {
+  +currentAt(point, action) : AppUser
+}
+}
+
+package "core.service.fleet" {
+class TransferPlanner {
+  +planAll() : int
+  +planFor(modelId, pointId) : int
+  +remindStale() : int
+}
+class TransferScheduler {
+  +nightly()
+  +stale()
+  +onBooking(event : BookingCreated)
+}
+}
+
+package "core.service.system" {
+class StaffNotices {
+  +points(pointIds, type, title, body, extra)
+  +managers(type, title, body, extra)
+}
+}
+
+package "core.service.user" {
+class PassportService {
+  +mine() : Mine
+  +submit(request) : Mine
+  +masked(rentalId) : ForStaff
+  +reveal(rentalId) : ForStaff
+}
+}
+
+package "core.security.passport" {
+class PassportCipher {
+  -encryptionKey : SecretKey
+  -hashKey : SecretKey
+  +encrypt(passport) : byte[]
+  +decrypt(stored) : Optional<PassportData>
+  +hash(passport) : String
+}
+class PassportData <<record>> {
+  +series : String
+  +number : String
+  +issueDate : LocalDate
+  +masked() : String
+  +full() : String
+}
+class PassportProperties <<record>> {
+  +key : String
+  +keyBytes() : byte[]
+}
+}
+
+package "core.repository" {
+class TransferPlanRepository {
+  +shortages(horizonDays, modelId, pointId) : List<Shortage>
+  +donor(modelId, toPointId, horizonDays, minDays) : Optional<Donor>
+  +shortageReportedToday(modelId, pointId) : boolean
+  +staleTransfers(hours) : List<Long>
+}
+interface TransferRepository <<interface>> {
+  +findByPoints(points, statuses) : List<Transfer>
+  +getLocked(id) : Transfer
+}
+interface RepairRepository <<interface>> {
+  +findOpenAt(points) : List<Repair>
+  +upcomingRentals(unitId) : List<Long>
+  +getLocked(id) : Repair
+}
+class StaffRepository {
+  +worksAt(userId, pointId) : boolean
+  +pointsOf(userId) : List<Long>
+  +employeesAt(pointId) : List<Long>
+  +managers() : List<Long>
+}
+interface ClientProfileRepository <<interface>> {
+  +lockByUserId(userId) : Optional<ClientProfile>
+  +existsByPassportHashAndIdNot(hash, id) : boolean
+}
+}
+
+package "core.service.booking" {
+class PricingService
+class RentalEvents
+class BuyoutFlowService
+class ClientRentals
+}
+
+OperationsController --> HandoverService
+OperationsController --> InspectionFlowService
+OperationsController --> TransferFlowService
+OperationsController --> PassportService
+OperationsController --> RepairService
+InspectionFlowService --> RepairService
+RepairService --> RepairRepository
+RepairService --> PointStaff
+RepairService --> StaffNotices
+ProfileController --> PassportService
+HandoverService --> PointStaff
+HandoverService --> PricingService
+HandoverService --> RentalEvents
+HandoverService --> BuyoutFlowService
+InspectionFlowService --> PricingService
+InspectionFlowService --> RentalEvents
+TransferFlowService --> PointStaff
+TransferFlowService --> TransferRepository
+TransferFlowService --> StaffNotices
+PointStaff --> StaffRepository
+TransferScheduler --> TransferPlanner
+TransferPlanner --> TransferPlanRepository
+TransferPlanner --> StaffNotices
+StaffNotices --> StaffRepository
+PassportService --> PassportCipher
+PassportService --> PointStaff
+PassportService --> ClientRentals
+PassportService --> ClientProfileRepository
+PassportCipher --> PassportProperties
+PassportCipher ..> PassportData
+@enduml

@@ -11,6 +11,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.http.HttpHeaders;
+import ru.itmo.sharely.common.test.EmbeddedDatabase;
 import ru.itmo.sharely.core.dto.AuthDto;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +53,22 @@ public abstract class IntegrationTest {
     protected ResultActions loginRequest(String email, String password) throws Exception {
         String body = json.writeValueAsString(new AuthDto.LoginRequest(email, password));
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    protected ResultActions perform(MockHttpServletRequestBuilder request, String token) throws Exception {
+        return perform(request, token, null);
+    }
+
+    protected ResultActions perform(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        request.header(HttpHeaders.AUTHORIZATION, bearer(token));
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+        }
+        return mvc.perform(request);
+    }
+
+    protected JsonNode body(ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
     protected static String bearer(String token) {

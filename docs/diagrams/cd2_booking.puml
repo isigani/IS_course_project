@@ -1,0 +1,167 @@
+@startuml cd2_booking
+!include style.iuml
+hide fields
+
+package "core.controller" {
+class BookingController {
+  +quote(request) : Quote
+  +create(request) : Created
+  +mine(pageable) : Page<Booking>
+  +get(id) : Booking
+  +cancel(id) : Cancelled
+  +extensionQuote(id, request) : Extension
+  +extend(id, request) : Extension
+  +buyoutQuote(id) : BuyoutQuote
+  +buyout(id) : Buyout
+  +cancelBuyout(id) : Buyout
+  +courierReturn(id, request) : CourierReturn
+}
+}
+
+package "core.service.booking" {
+class BookingService {
+  +quote(request) : Quote
+  +create(request) : Created
+  +mine(pageable) : Page<Booking>
+  +get(rentalId) : Booking
+  +cancel(rentalId) : Cancelled
+}
+class ExtensionService {
+  +quote(rentalId, newEndDate) : Extension
+  +request(rentalId, newEndDate) : Extension
+  +applyPaid(paid) : boolean
+}
+class BuyoutFlowService {
+  +quote(rentalId) : BuyoutQuote
+  +request(rentalId) : Buyout
+  +cancel(rentalId) : Buyout
+  +completePaid(buyoutId) : boolean
+  +pending(rental) : boolean
+}
+class CourierReturnService {
+  +request(rentalId, address) : CourierReturn
+}
+class PricingService {
+  +price(level, model, start, end, delivery) : Price
+  +dayCost(rental) : BigDecimal
+  +lateCancel(rental, now) : boolean
+  +refundWithDayHeld(paid, rental) : BigDecimal
+  +overdueDays(rental, returnedAt) : int
+  +overduePenalty(rental, days) : BigDecimal
+}
+class ClientRentals {
+  +currentClient() : ClientProfile
+  +lockCurrentClient() : ClientProfile
+  +owned(rentalId) : Rental
+  +lockOwned(rentalId) : Rental
+}
+class RentalEvents {
+  +requestPayment(rental, type, amount, extra)
+  +refund(rental, amount, ofType, extra)
+  +rating(rental, eventType, days)
+  +notifyClient(rental, type, title, body, extra)
+  +notifyUsers(userIds, rental, type, title, body, extra)
+}
+class RentalAutomation {
+  +confirmPaid() : int
+  +applyPaidExtensions() : int
+  +completePaidBuyouts() : int
+  +expireUnpaid()
+  +refundCancelledPayments() : int
+  +markNoShows() : int
+  +remindEnding() : int
+  +markOverdue() : int
+  +blockNotReturned() : int
+}
+class RentalScheduler {
+  +run()
+}
+class BookingCreated <<record>> {
+  +rentalId : long
+  +modelId : long
+  +pointId : long
+}
+}
+
+package "core.service" {
+class CatalogService {
+  +publishedModel(id) : EquipmentModel
+  +activePoint(id) : PickupPoint
+  +freeUnits(modelId, pointId, start, end) : List<EquipmentUnit>
+}
+class OutboxPublisher {
+  +publish(target, eventType, payload)
+  +rating(rentalId, type, days)
+  +email(userId, type, title, body)
+  +notify(userId, type, title, body, extra)
+  +notifyAll(userIds, type, title, body, extra)
+}
+}
+
+package "core.repository" {
+interface RentalRepository <<interface>> {
+  +findByClient_IdOrderByIdDesc(clientId, pageable)
+  +findPaidAwaiting() : List<Long>
+  +findCancelledPaidWithoutRefund() : List<Long>
+  +findNoShows() : List<Long>
+  +findEndingSoon() : List<Long>
+  +findOverdue() : List<Long>
+  +findNotReturned(days) : List<Long>
+  +paidRent(rentalId) : Optional<BigDecimal>
+  +getLocked(id) : Rental
+}
+class RentalChangesRepository {
+  +unitBusy(unitId, rentalId, start, end) : boolean
+  +extensionPending(rentalId, holdMinutes) : boolean
+  +paidExtensions() : List<PaidExtension>
+  +paidPendingBuyouts() : List<Long>
+  +courierReturnRequested(rentalId) : boolean
+}
+class RuleRepository {
+  +number(key) : BigDecimal
+  +integer(key) : int
+}
+class CatalogRepository {
+  +searchModels(filter, pageable)
+  +freeUnits(modelId, pointId, start, end)
+}
+class StaffRepository {
+  +worksAt(userId, pointId) : boolean
+  +employeesAt(pointId) : List<Long>
+  +managers() : List<Long>
+}
+}
+
+BookingController --> BookingService
+BookingController --> ExtensionService
+BookingController --> BuyoutFlowService
+BookingController --> CourierReturnService
+BookingService --> ClientRentals
+BookingService --> CatalogService
+BookingService --> PricingService
+BookingService --> RentalEvents
+BookingService --> RuleRepository
+BookingService --> RentalRepository
+BookingService ..> BookingCreated : publishes
+ExtensionService --> ClientRentals
+ExtensionService --> PricingService
+ExtensionService --> RentalChangesRepository
+ExtensionService --> RentalEvents
+BuyoutFlowService --> ClientRentals
+BuyoutFlowService --> RentalChangesRepository
+BuyoutFlowService --> RentalEvents
+CourierReturnService --> ClientRentals
+CourierReturnService --> BuyoutFlowService
+CourierReturnService --> StaffRepository
+CourierReturnService --> RentalEvents
+RentalScheduler --> RentalAutomation
+RentalAutomation --> RentalRepository
+RentalAutomation --> ExtensionService
+RentalAutomation --> BuyoutFlowService
+RentalAutomation --> PricingService
+RentalAutomation --> RentalEvents
+PricingService --> RuleRepository
+ClientRentals --> RentalRepository
+CatalogService --> CatalogRepository
+RentalEvents --> OutboxPublisher
+@enduml

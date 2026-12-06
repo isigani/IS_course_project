@@ -1,5 +1,8 @@
 package ru.itmo.sharely.core.service.auth;
 
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -10,16 +13,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class OneTimeSecretStore<K> {
 
     private final Duration ttl;
     private final int maxAttempts;
     private final Map<K, Entry> entries = new ConcurrentHashMap<>();
-
-    OneTimeSecretStore(Duration ttl, int maxAttempts) {
-        this.ttl = ttl;
-        this.maxAttempts = maxAttempts;
-    }
 
     void put(K key, String secret) {
         entries.put(key, new Entry(hash(secret), Instant.now(), Instant.now().plus(ttl), 0));

@@ -6,8 +6,13 @@ spring:
     name: sharely-core
   config:
     import: classpath:sharely-common.yml
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
 
 sharely:
+  passport:
+    key: ${PASSPORT_KEY:}
   integration:
     payment-url: ${PAYMENT_URL:http://localhost:19081}
     rating-url: ${RATING_URL:http://localhost:19082}

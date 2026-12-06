@@ -1,0 +1,103 @@
+@startuml cd5_management
+!include style.iuml
+hide fields
+
+package "core.controller" {
+class ManagementController {
+  +disputes(status, pageable) : Page<DisputeDto.Response>
+  +resolve(id, request) : DisputeDto.Response
+  +utilization(from, to) : Period<Utilization>
+  +revenue(from, to) : Period<Revenue>
+  +damages(from, to) : Period<Damages>
+  +overdue() : List<Overdue>
+  +passportAccess(clientId, pageable) : Page<PassportDto.Access>
+}
+class BookingController {
+  +dispute(id) : DisputeDto.Response
+  +openDispute(id, request) : DisputeDto.Response
+}
+class TransferController {
+  +findAll(pageable) : Page<TransferDto.Response>
+  +findById(id) : TransferDto.Response
+}
+}
+
+package "core.service.booking" {
+class DisputeService {
+  +open(rentalId, request) : DisputeDto.Response
+  +mine(rentalId) : DisputeDto.Response
+  +list(status, pageable) : Page<DisputeDto.Response>
+  +resolve(disputeId, request) : DisputeDto.Response
+  -writeOffDebt(rental, compensation) : BigDecimal
+}
+class ClientRentals
+class RentalEvents
+}
+
+package "core.service.report" {
+class ReportService {
+  +utilization(from, to) : Period<Utilization>
+  +revenue(from, to) : Period<Revenue>
+  +damages(from, to) : Period<Damages>
+  +overdue() : List<Overdue>
+}
+}
+
+package "core.service.user" {
+class PassportService {
+  +accessLog(clientId, pageable) : Page<PassportDto.Access>
+}
+}
+
+package "core.service.operations" {
+class TransferFlowService
+}
+
+package "core.service.system" {
+class StaffNotices
+}
+
+package "core.repository" {
+interface DisputeRepository <<interface>> {
+  +findByRental_Id(rentalId) : Optional<DepositDispute>
+  +findByStatusOrderByCreatedAt(status, pageable) : Page<DepositDispute>
+  +deduction(rentalId) : BigDecimal
+  +getLocked(id) : DepositDispute
+}
+class ReportRepository {
+  +utilization(from, to) : List<Utilization>
+  +revenue(from, to) : List<Revenue>
+  +damages(from, to) : List<Damages>
+  +overdue() : List<Overdue>
+}
+interface PassportAccessRepository <<interface>> {
+  +findAllByOrderByIdDesc(pageable) : Page<PassportAccess>
+  +findByClient_IdOrderByIdDesc(clientId, pageable) : Page<PassportAccess>
+}
+}
+
+package "notify" {
+class CabinetController {
+  +mine(pageable) : Page<NotificationDto.Response>
+  +unread() : Unread
+  +read(id) : NotificationDto.Response
+  +readAll() : Unread
+}
+class CabinetService
+interface NotificationRepository <<interface>>
+}
+
+ManagementController --> DisputeService
+ManagementController --> ReportService
+ManagementController --> PassportService
+BookingController --> DisputeService
+TransferController --> TransferFlowService
+DisputeService --> DisputeRepository
+DisputeService --> ClientRentals
+DisputeService --> RentalEvents
+DisputeService --> StaffNotices
+ReportService --> ReportRepository
+PassportService --> PassportAccessRepository
+CabinetController --> CabinetService
+CabinetService --> NotificationRepository
+@enduml

@@ -13,6 +13,7 @@ public class NotifySecurityRules implements SecurityRules {
     @Override
     public void configure(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
         auth
+                .requestMatchers("/api/cabinet/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/notifications/**").hasAnyRole(Roles.MANAGEMENT);
     }
 }

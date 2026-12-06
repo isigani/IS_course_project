@@ -137,7 +137,7 @@ public class CatalogService {
                 .toList();
     }
 
-    private EquipmentModel publishedModel(long modelId) {
+    public EquipmentModel publishedModel(long modelId) {
         EquipmentModel model = entityManager.find(EquipmentModel.class, modelId);
         if (model == null || !model.getPublished()) {
             throw ApiException.notFound("EquipmentModel", modelId);
@@ -145,11 +145,12 @@ public class CatalogService {
         return model;
     }
 
-    private void activePoint(long pointId) {
+    public PickupPoint activePoint(long pointId) {
         PickupPoint point = entityManager.find(PickupPoint.class, pointId);
         if (point == null || !point.getActive()) {
             throw ApiException.notFound("PickupPoint", pointId);
         }
+        return point;
     }
 
     private Period period(LocalDate start, LocalDate end, int defaultLength, int maxDays) {

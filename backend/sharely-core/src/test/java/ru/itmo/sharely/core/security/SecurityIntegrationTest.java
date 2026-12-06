@@ -129,9 +129,12 @@ class SecurityIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/auth/me").header("Authorization", bearer(token))).andExpect(status().isOk());
 
         jdbc.update("UPDATE sharely_core.app_user SET blocked = TRUE WHERE email = 'nikita.popov@mail.ru'");
-
-        mvc.perform(get("/api/auth/me").header("Authorization", bearer(token)))
-                .andExpect(status().isUnauthorized());
-        loginRequest("nikita.popov@mail.ru", SEED_PASSWORD).andExpect(status().isForbidden());
+        try {
+            mvc.perform(get("/api/auth/me").header("Authorization", bearer(token)))
+                    .andExpect(status().isUnauthorized());
+            loginRequest("nikita.popov@mail.ru", SEED_PASSWORD).andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("UPDATE sharely_core.app_user SET blocked = FALSE WHERE email = 'nikita.popov@mail.ru'");
+        }
     }
 }

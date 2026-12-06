@@ -23,6 +23,9 @@ public final class NotificationDto {
     ) {
     }
 
+    public record Unread(long count) {
+    }
+
     public record Response(
             Long id,
             Long userId,

@@ -1,0 +1,175 @@
+@startuml cd4_integration
+!include style.iuml
+
+package "common" {
+abstract class CrudController<ID, REQ, RES> {
+  +findAll(pageable) : Page<RES>
+  +findById(id) : RES
+  +create(request) : RES
+  +update(id, request) : RES
+  +delete(id)
+}
+abstract class CrudService<E, ID, REQ, RES> {
+  #apply(entity : E, request : REQ)
+  +findAll(pageable) : Page<RES>
+  +findById(id) : RES
+  +create(request) : RES
+  +update(id, request) : RES
+  +delete(id)
+}
+class EntityRepository {
+  +findAll(type, pageable) : Page<E>
+  +findById(type, id) : Optional<E>
+  +save(entity) : E
+  +delete(entity)
+}
+class EventController {
+  +receive(event : IncomingEvent)
+}
+interface EventHandler <<interface>> {
+  +supports(type) : boolean
+  +handle(event : IncomingEvent)
+  +{static} rejected(message) : ApiException
+}
+class IncomingEvent <<record>> {
+  +id : Long
+  +type : String
+  +payload : Map<String, Object>
+  +text(key) : String
+  +number(key) : long
+  +decimal(key) : BigDecimal
+  +enumValue(key, type) : E
+  +idempotencyKey() : String
+}
+interface SecurityRules <<interface>> {
+  +configure(auth)
+}
+}
+
+package "core.integration" {
+class OutboxDispatcher {
+  +dispatch()
+}
+class ServiceClient {
+  +deliver(event : OutboxEvent)
+}
+}
+package "core.service.system" {
+class OutboxPublisher {
+  +publish(target, eventType, payload)
+}
+}
+
+package "payment" {
+class PaymentEventHandler
+class CheckoutService {
+  +charge(rentalId, type, amount, key) : Payment
+  +refundRental(rentalId, ofType, amount, key) : Payment
+  +checkout(paymentId) : Checkout
+  +sync(paymentId) : PaymentDto.Response
+  +webhook(payload, signature)
+}
+interface PaymentGateway <<interface>> {
+  +mode() : String
+  +create(payment) : GatewayPayment
+  +retrieve(paymentId) : GatewayPayment
+  +refund(refund, paymentId) : GatewayPayment
+  +paymentFromWebhook(payload, signature) : Optional<String>
+}
+class StripePaymentGateway
+class EmulatedPaymentGateway
+class Payment {
+  -id : Long
+  -rentalId : Long
+  -type : Type
+  -amount : BigDecimal
+  -status : Status
+  -stripePaymentId : String
+  -idempotencyKey : String
+  -cardLast4 : String
+}
+}
+
+package "rating" {
+class RatingEventHandler
+class RatingService {
+  +applyRule(rentalId, type, days) : Optional<RatingEvent>
+  +adjust(clientId, delta, comment)
+  +summary(clientId) : Summary
+}
+class ReviewService {
+  +leave(request) : ReviewDto.Response
+  +hide(reviewId) : ReviewDto.Response
+}
+class RatingEvent {
+  -id : Long
+  -clientId : Long
+  -rentalId : Long
+  -eventType : Type
+  -delta : Integer
+  -ratingAfter : Integer
+}
+class Review {
+  -id : Long
+  -rentalId : Long
+  -score : Integer
+  -text : String
+  -hidden : Boolean
+}
+}
+
+package "notify" {
+class NotificationEventHandler
+class Notification {
+  -id : Long
+  -userId : Long
+  -channel : Channel
+  -type : String
+  -title : String
+  -body : String
+  -status : Status
+}
+}
+
+hide CrudController fields
+hide CrudService fields
+hide EntityRepository fields
+hide EventController fields
+hide OutboxDispatcher fields
+hide ServiceClient fields
+hide OutboxPublisher fields
+hide CheckoutService fields
+hide RatingService fields
+hide ReviewService fields
+hide SecurityRules fields
+hide PaymentEventHandler members
+hide RatingEventHandler members
+hide NotificationEventHandler members
+hide StripePaymentGateway members
+hide EmulatedPaymentGateway members
+hide RatingEvent methods
+hide Review methods
+hide Payment methods
+hide Notification methods
+
+CrudController --> CrudService
+CrudService --> EntityRepository
+ReviewService --|> CrudService
+EventController --> "*" EventHandler
+EventController ..> IncomingEvent
+PaymentEventHandler ..|> EventHandler
+RatingEventHandler ..|> EventHandler
+NotificationEventHandler ..|> EventHandler
+OutboxPublisher ..> OutboxDispatcher : outbox_event
+OutboxDispatcher --> ServiceClient
+ServiceClient ..> EventController : POST /api/events
+PaymentEventHandler --> CheckoutService
+CheckoutService --> PaymentGateway
+CheckoutService ..> Payment
+StripePaymentGateway ..|> PaymentGateway
+EmulatedPaymentGateway ..|> PaymentGateway
+RatingEventHandler --> RatingService
+RatingService ..> RatingEvent
+ReviewService ..> Review
+NotificationEventHandler ..> Notification
+@enduml

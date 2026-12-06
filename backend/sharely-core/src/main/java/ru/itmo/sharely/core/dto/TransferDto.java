@@ -10,18 +10,7 @@ public final class TransferDto {
     private TransferDto() {
     }
 
-    public record Request(
-            @NotNull Long unitId,
-            @NotNull Long fromPointId,
-            @NotNull Long toPointId,
-            Transfer.Status status,
-            @NotNull Transfer.Reason reason,
-            Long createdById,
-            Long sentById,
-            Long receivedById,
-            OffsetDateTime sentAt,
-            OffsetDateTime receivedAt
-    ) {
+    public record ManualRequest(@NotNull Long unitId, @NotNull Long toPointId) {
     }
 
     public record Response(

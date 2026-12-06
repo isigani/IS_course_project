@@ -19,6 +19,13 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>ru.itmo.sharely</groupId>
+            <artifactId>sharely-common</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-spring-boot3</artifactId>
             <version>2.3.0</version>
@@ -47,6 +54,18 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../../db</directory>
+                <targetPath>db/migration</targetPath>
+                <includes>
+                    <include>V*__*.sql</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

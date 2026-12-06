@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 \i 00_drop.sql
-\i 01_create.sql
-\i 02_indexes.sql
-\i 03_fill.sql
+\i V1__create.sql
+\i V2__indexes.sql
+\i V3__fill.sql
+\i V4__passport_access.sql
+\i V5__repair_dispute_reports.sql

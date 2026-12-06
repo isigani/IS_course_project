@@ -1,7 +1,7 @@
 package ru.itmo.sharely.common;
 
+import jakarta.persistence.PersistenceException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -49,14 +49,9 @@ public class ApiExceptionHandler {
         return Problems.of(HttpStatus.UNAUTHORIZED, Problems.UNAUTHORIZED);
     }
 
-    @ExceptionHandler(DataAccessException.class)
-    public ProblemDetail handleDatabase(DataAccessException e) {
-        String message = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
-        if (message == null) {
-            message = "Ошибка базы данных";
-        }
-        message = message.lines().findFirst().orElse(message).replaceFirst("^(ERROR|ОШИБКА):\\s*", "");
-        return Problems.of(HttpStatus.CONFLICT, message);
+    @ExceptionHandler({DataAccessException.class, PersistenceException.class})
+    public ProblemDetail handleDatabase(RuntimeException e) {
+        return Problems.of(HttpStatus.CONFLICT, Problems.databaseMessage(e));
     }
 
     @ExceptionHandler(Exception.class)

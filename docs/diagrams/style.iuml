@@ -1,0 +1,26 @@
+!pragma layout smetana
+set separator none
+skinparam dpi 150
+skinparam pageMargin 40
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  HeaderBackgroundColor #E8EEF7
+}
+skinparam class<<enum>> {
+  HeaderBackgroundColor #F3EEDB
+}
+skinparam class<<interface>> {
+  HeaderBackgroundColor #E3F1E3
+}
+skinparam package {
+  BorderColor #888888
+  FontColor #444444
+}
+hide circle
+hide empty members

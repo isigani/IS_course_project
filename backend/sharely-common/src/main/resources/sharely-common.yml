@@ -5,6 +5,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/studs}
     username: ${DB_USER:}
     password: ${DB_PASSWORD:}
+  flyway:
+    enabled: false
+    table: sharely_schema_history
   jpa:
     open-in-view: false
     hibernate:

@@ -6,11 +6,10 @@ import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiter;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
-import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
@@ -18,7 +17,6 @@ import org.springframework.web.client.RestClient;
 import ru.itmo.sharely.core.entity.OutboxEvent;
 import ru.itmo.sharely.core.service.auth.TokenService;
 
-import java.net.http.HttpClient;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
@@ -27,14 +25,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Component
+@RequiredArgsConstructor
 public class ServiceClient {
-
-    private static final int EXECUTOR_THREADS = 4;
 
     private final IntegrationProperties properties;
     private final TokenService tokenService;
@@ -42,26 +38,8 @@ public class ServiceClient {
     private final RetryRegistry retries;
     private final TimeLimiterRegistry timeLimiters;
     private final RestClient restClient;
-    private final ExecutorService executor = Executors.newFixedThreadPool(EXECUTOR_THREADS, runnable -> {
-        Thread thread = new Thread(runnable, "service-client");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor;
     private final AtomicReference<ServiceToken> serviceToken = new AtomicReference<>();
-
-    public ServiceClient(IntegrationProperties properties, TokenService tokenService,
-                         CircuitBreakerRegistry circuitBreakers, RetryRegistry retries,
-                         TimeLimiterRegistry timeLimiters, RestClient.Builder restClientBuilder) {
-        this.properties = properties;
-        this.tokenService = tokenService;
-        this.circuitBreakers = circuitBreakers;
-        this.retries = retries;
-        this.timeLimiters = timeLimiters;
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
-        requestFactory.setReadTimeout(properties.readTimeout());
-        this.restClient = restClientBuilder.requestFactory(requestFactory).build();
-    }
 
     public void deliver(OutboxEvent event) {
         String name = instanceName(event.getTarget());
@@ -130,11 +108,6 @@ public class ServiceClient {
         }
         return cause instanceof RuntimeException runtime ? runtime
                 : new ServiceUnavailableException("Ошибка вызова сервиса", cause);
-    }
-
-    @PreDestroy
-    void shutdown() {
-        executor.shutdownNow();
     }
 
     private record ServiceToken(String value, Instant expiresAt) {
