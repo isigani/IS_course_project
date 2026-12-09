@@ -7,8 +7,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.ApiException;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.repository.AppUserRepository;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.repository.user.AppUserRepository;
 import ru.itmo.sharely.core.service.system.OutboxPublisher;
 
 import java.security.SecureRandom;

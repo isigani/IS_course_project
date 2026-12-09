@@ -47,13 +47,13 @@ class DisputeIntegrationTest extends RentalFlowTest {
         open(rentalId, client, "25000").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("больше удержания")));
         jdbc.update("""
-                UPDATE sharely_core.inspection SET started_at = NOW() - INTERVAL '16 days',
+                UPDATE inspection SET started_at = NOW() - INTERVAL '16 days',
                                                    finished_at = NOW() - INTERVAL '15 days'
                 WHERE rental_id = ?""", rentalId);
         open(rentalId, client, "8000").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("истек")));
         jdbc.update("""
-                UPDATE sharely_core.inspection SET started_at = NOW() - INTERVAL '1 hour', finished_at = NOW()
+                UPDATE inspection SET started_at = NOW() - INTERVAL '1 hour', finished_at = NOW()
                 WHERE rental_id = ?""", rentalId);
 
         long disputeId = body(open(rentalId, client, "8000")
@@ -64,7 +64,7 @@ class DisputeIntegrationTest extends RentalFlowTest {
         open(rentalId, client, "100").andExpect(status().isConflict());
         perform(get(dispute(rentalId)), login(OTHER_CLIENT, SEED_PASSWORD)).andExpect(status().isNotFound());
         assertThat(jdbc.queryForList("""
-                SELECT DISTINCT (payload ->> 'user_id')::BIGINT FROM sharely_core.outbox_event
+                SELECT DISTINCT (payload ->> 'user_id')::BIGINT FROM outbox_event
                 WHERE event_type = 'DISPUTE_OPENED' AND payload ->> 'dispute_id' = ?""", Long.class,
                 String.valueOf(disputeId))).containsExactly(MANAGER_ID);
 
@@ -123,7 +123,7 @@ class DisputeIntegrationTest extends RentalFlowTest {
         }
         finish(inspectionId, technician, false).andExpect(status().isOk());
         assertThat(rentalStatus(rentalId)).isEqualTo("CLOSED");
-        jdbc.update("UPDATE sharely_core.rental SET start_date = ?, end_date = ? WHERE id = ?",
+        jdbc.update("UPDATE rental SET start_date = ?, end_date = ? WHERE id = ?",
                 today.minusDays(10), today.minusDays(10), rentalId);
         return rentalId;
     }
@@ -147,7 +147,7 @@ class DisputeIntegrationTest extends RentalFlowTest {
     }
 
     private BigDecimal debt() {
-        return jdbc.queryForObject("SELECT debt FROM sharely_core.client_profile WHERE id = ?", BigDecimal.class,
+        return jdbc.queryForObject("SELECT debt FROM client_profile WHERE id = ?", BigDecimal.class,
                 CLIENT_ID);
     }
 }

@@ -96,10 +96,10 @@ class SecurityIntegrationTest extends IntegrationTest {
         long userId = json.readTree(response).at("/user/id").asLong();
 
         Integer profiles = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sharely_core.client_profile WHERE user_id = ?", Integer.class, userId);
+                "SELECT COUNT(*) FROM client_profile WHERE user_id = ?", Integer.class, userId);
         assertThat(profiles).isEqualTo(1);
         String hash = jdbc.queryForObject(
-                "SELECT password_hash FROM sharely_core.app_user WHERE id = ?", String.class, userId);
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, userId);
         assertThat(hash).startsWith("$2a$").doesNotContain("password123");
 
         login("new.client@example.com", "password123");
@@ -128,13 +128,13 @@ class SecurityIntegrationTest extends IntegrationTest {
         String token = login("nikita.popov@mail.ru", SEED_PASSWORD);
         mvc.perform(get("/api/auth/me").header("Authorization", bearer(token))).andExpect(status().isOk());
 
-        jdbc.update("UPDATE sharely_core.app_user SET blocked = TRUE WHERE email = 'nikita.popov@mail.ru'");
+        jdbc.update("UPDATE app_user SET blocked = TRUE WHERE email = 'nikita.popov@mail.ru'");
         try {
             mvc.perform(get("/api/auth/me").header("Authorization", bearer(token)))
                     .andExpect(status().isUnauthorized());
             loginRequest("nikita.popov@mail.ru", SEED_PASSWORD).andExpect(status().isForbidden());
         } finally {
-            jdbc.update("UPDATE sharely_core.app_user SET blocked = FALSE WHERE email = 'nikita.popov@mail.ru'");
+            jdbc.update("UPDATE app_user SET blocked = FALSE WHERE email = 'nikita.popov@mail.ru'");
         }
     }
 }

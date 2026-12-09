@@ -9,11 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.common.EntityRepository;
 import ru.itmo.sharely.common.security.CurrentUser;
-import ru.itmo.sharely.core.dto.AppUserDto;
-import ru.itmo.sharely.core.dto.AuthDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.ClientProfile;
-import ru.itmo.sharely.core.repository.AppUserRepository;
+import ru.itmo.sharely.core.dto.user.AppUserDto;
+import ru.itmo.sharely.core.dto.auth.AuthDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.user.ClientProfile;
+import ru.itmo.sharely.core.repository.user.AppUserRepository;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;

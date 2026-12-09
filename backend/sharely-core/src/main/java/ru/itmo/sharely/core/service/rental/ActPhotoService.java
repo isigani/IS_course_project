@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.rental;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.ActPhotoDto;
-import ru.itmo.sharely.core.entity.ActPhoto;
-import ru.itmo.sharely.core.entity.HandoverAct;
+import ru.itmo.sharely.core.dto.rental.ActPhotoDto;
+import ru.itmo.sharely.core.entity.rental.ActPhoto;
+import ru.itmo.sharely.core.entity.rental.HandoverAct;
 
 @Service
 public class ActPhotoService extends CrudService<ActPhoto, Long, ActPhotoDto.Request, ActPhotoDto.Response> {

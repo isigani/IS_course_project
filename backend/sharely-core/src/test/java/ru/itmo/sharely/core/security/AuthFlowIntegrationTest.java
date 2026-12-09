@@ -82,12 +82,12 @@ class AuthFlowIntegrationTest extends IntegrationTest {
     @Test
     void forgotPasswordDoesNotRevealUnknownEmail() throws Exception {
         Integer before = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sharely_core.outbox_event WHERE event_type = 'PASSWORD_RESET'", Integer.class);
+                "SELECT COUNT(*) FROM outbox_event WHERE event_type = 'PASSWORD_RESET'", Integer.class);
         mvc.perform(post("/api/auth/password/forgot")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"ghost@example.com\"}"))
                 .andExpect(status().isAccepted());
         Integer after = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sharely_core.outbox_event WHERE event_type = 'PASSWORD_RESET'", Integer.class);
+                "SELECT COUNT(*) FROM outbox_event WHERE event_type = 'PASSWORD_RESET'", Integer.class);
         assertThat(after).isEqualTo(before);
     }
 
@@ -105,17 +105,17 @@ class AuthFlowIntegrationTest extends IntegrationTest {
     }
 
     private long userId(String email) {
-        return jdbc.queryForObject("SELECT id FROM sharely_core.app_user WHERE email = ?", Long.class, email);
+        return jdbc.queryForObject("SELECT id FROM app_user WHERE email = ?", Long.class, email);
     }
 
     private boolean emailVerified(long userId) {
-        return jdbc.queryForObject("SELECT email_verified FROM sharely_core.app_user WHERE id = ?",
+        return jdbc.queryForObject("SELECT email_verified FROM app_user WHERE id = ?",
                 Boolean.class, userId);
     }
 
     private String lastEmailBody(long userId, String type) {
         List<String> bodies = jdbc.queryForList("""
-                SELECT payload ->> 'body' FROM sharely_core.outbox_event
+                SELECT payload ->> 'body' FROM outbox_event
                 WHERE target = 'NOTIFY' AND event_type = ? AND (payload ->> 'user_id')::BIGINT = ?
                 ORDER BY id DESC LIMIT 1
                 """, String.class, type, userId);

@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.common.security.CurrentUser;
-import ru.itmo.sharely.core.entity.ClientProfile;
-import ru.itmo.sharely.core.entity.Rental;
-import ru.itmo.sharely.core.repository.ClientProfileRepository;
-import ru.itmo.sharely.core.repository.RentalRepository;
+import ru.itmo.sharely.core.entity.user.ClientProfile;
+import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.repository.user.ClientProfileRepository;
+import ru.itmo.sharely.core.repository.rental.RentalRepository;
 
 @Component
 @RequiredArgsConstructor

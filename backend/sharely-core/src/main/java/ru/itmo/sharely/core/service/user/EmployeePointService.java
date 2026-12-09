@@ -3,10 +3,10 @@ package ru.itmo.sharely.core.service.user;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.EmployeePointDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.EmployeePoint;
-import ru.itmo.sharely.core.entity.PickupPoint;
+import ru.itmo.sharely.core.dto.user.EmployeePointDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.user.EmployeePoint;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
 
 @Service
 public class EmployeePointService extends CrudService<EmployeePoint, EmployeePoint.Key, EmployeePointDto.Request, EmployeePointDto.Response> {

@@ -73,7 +73,7 @@ class CheckoutIntegrationTest {
     @Test
     void clientPaysSeedPaymentWithTestCard() throws Exception {
         long paymentId = jdbc.queryForObject(
-                "SELECT id FROM sharely_payment.payment WHERE idempotency_key = 'rent-105'", Long.class);
+                "SELECT id FROM payment WHERE idempotency_key = 'rent-105'", Long.class);
         String client = token(AWAITING_RENTAL_OWNER, Roles.CLIENT);
 
         JsonNode checkout = body(perform(post("/api/payments/" + paymentId + "/checkout"), client)
@@ -115,7 +115,7 @@ class CheckoutIntegrationTest {
                 token(AWAITING_RENTAL_OWNER, Roles.CLIENT)).andExpect(status().isOk()));
 
         List<Long> ownRentals = jdbc.queryForList("""
-                SELECT r.id FROM sharely_core.rental r JOIN sharely_core.client_profile cp ON cp.id = r.client_id
+                SELECT r.id FROM rental r JOIN client_profile cp ON cp.id = r.client_id
                 WHERE cp.user_id = ?""", Long.class, AWAITING_RENTAL_OWNER);
         assertThat(mine.get("content")).allSatisfy(p -> assertThat(ownRentals).contains(p.get("rentalId").asLong()));
         assertThat(mine.get("content").findValuesAsText("id")).contains(String.valueOf(paymentId));
@@ -130,7 +130,7 @@ class CheckoutIntegrationTest {
 
         Map<String, Object> row = jdbc.queryForMap("""
                 SELECT COUNT(*) AS cnt, MAX(status) AS status, MAX(type) AS type, MAX(stripe_payment_id) AS stripe
-                FROM sharely_payment.payment WHERE idempotency_key = ?""", "outbox-" + eventId);
+                FROM payment WHERE idempotency_key = ?""", "outbox-" + eventId);
         assertThat(row).containsEntry("cnt", 1L).containsEntry("status", "PENDING").containsEntry("type", "RENT");
         assertThat((String) row.get("stripe")).startsWith("pi_emul_");
     }
@@ -156,7 +156,7 @@ class CheckoutIntegrationTest {
 
         Map<String, Object> refund = jdbc.queryForMap("""
                 SELECT r.type, r.status, r.refund_of_id, o.idempotency_key AS original
-                FROM sharely_payment.payment r JOIN sharely_payment.payment o ON o.id = r.refund_of_id
+                FROM payment r JOIN payment o ON o.id = r.refund_of_id
                 WHERE r.idempotency_key = ?""", "outbox-" + eventId);
         assertThat(refund).containsEntry("type", "REFUND").containsEntry("status", "SUCCEEDED")
                 .containsEntry("original", "rent-" + PAID_RENTAL);
@@ -168,8 +168,8 @@ class CheckoutIntegrationTest {
         sendEvent(eventId, "REFUND_PAYMENT", Map.of("rental_id", 107, "amount", 100, "of_type", "BUYOUT"))
                 .andExpect(status().isAccepted());
         assertThat(jdbc.queryForObject("""
-                SELECT o.idempotency_key FROM sharely_payment.payment r
-                JOIN sharely_payment.payment o ON o.id = r.refund_of_id WHERE r.idempotency_key = ?""",
+                SELECT o.idempotency_key FROM payment r
+                JOIN payment o ON o.id = r.refund_of_id WHERE r.idempotency_key = ?""",
                 String.class, "outbox-" + eventId)).isEqualTo("buyout-107");
         sendEvent(EVENT_IDS.incrementAndGet(), "REFUND_PAYMENT", Map.of("rental_id", 105, "amount", 1, "of_type",
                 "EXTENSION")).andExpect(status().isUnprocessableEntity());
@@ -217,7 +217,7 @@ class CheckoutIntegrationTest {
         long eventId = EVENT_IDS.incrementAndGet();
         sendEvent(eventId, "CREATE_PAYMENT", Map.of("rental_id", rentalId, "amount", amount))
                 .andExpect(status().isAccepted());
-        return jdbc.queryForObject("SELECT id FROM sharely_payment.payment WHERE idempotency_key = ?",
+        return jdbc.queryForObject("SELECT id FROM payment WHERE idempotency_key = ?",
                 Long.class, "outbox-" + eventId);
     }
 

@@ -29,27 +29,27 @@ class TransferFlowIntegrationTest extends IntegrationTest {
     @BeforeEach
     @AfterEach
     void reset() {
-        jdbc.update("DELETE FROM sharely_core.stock_norm WHERE (model_id, point_id) IN ((4, 3), (12, 1))");
-        jdbc.update("UPDATE sharely_core.transfer SET status = 'CANCELLED' WHERE id > ? AND status = 'CREATED'",
+        jdbc.update("DELETE FROM stock_norm WHERE (model_id, point_id) IN ((4, 3), (12, 1))");
+        jdbc.update("UPDATE transfer SET status = 'CANCELLED' WHERE id > ? AND status = 'CREATED'",
                 SEED_TRANSFERS);
-        jdbc.update("DELETE FROM sharely_core.transfer WHERE id > ?", SEED_TRANSFERS);
+        jdbc.update("DELETE FROM transfer WHERE id > ?", SEED_TRANSFERS);
         jdbc.update("""
-                UPDATE sharely_core.equipment_unit SET status = 'READY', point_id = CASE id WHEN 10 THEN 2 ELSE 1 END
+                UPDATE equipment_unit SET status = 'READY', point_id = CASE id WHEN 10 THEN 2 ELSE 1 END
                 WHERE id IN (10, 23)""");
         jdbc.update("""
-                DELETE FROM sharely_core.outbox_event
+                DELETE FROM outbox_event
                 WHERE event_type IN ('STOCK_SHORTAGE', 'TRANSFER_STALE', 'TRANSFER_CREATED', 'TRANSFER_SENT',
                                      'TRANSFER_CANCELLED')""");
     }
 
     @Test
     void shortageCreatesTransferFromSurplusPointThatStaffSendAndReceive() throws Exception {
-        jdbc.update("INSERT INTO sharely_core.stock_norm (model_id, point_id, min_stock) VALUES (4, 3, 1)");
+        jdbc.update("INSERT INTO stock_norm (model_id, point_id, min_stock) VALUES (4, 3, 1)");
 
         assertThat(planner.planFor(4, 3)).isEqualTo(1);
         assertThat(planner.planFor(4, 3)).isZero();
         Map<String, Object> transfer = jdbc.queryForMap("""
-                SELECT id, unit_id, from_point_id, reason, created_by FROM sharely_core.transfer
+                SELECT id, unit_id, from_point_id, reason, created_by FROM transfer
                 WHERE id > ? ORDER BY id""", SEED_TRANSFERS);
         long transferId = (Long) transfer.get("id");
         assertThat(transfer).containsEntry("unit_id", 10L).containsEntry("from_point_id", 2L)
@@ -82,19 +82,19 @@ class TransferFlowIntegrationTest extends IntegrationTest {
 
     @Test
     void shortageWithoutSurplusNotifiesManagerOncePerDay() {
-        jdbc.update("INSERT INTO sharely_core.stock_norm (model_id, point_id, min_stock) VALUES (12, 1, 2)");
+        jdbc.update("INSERT INTO stock_norm (model_id, point_id, min_stock) VALUES (12, 1, 2)");
 
         assertThat(planner.planFor(12, 1)).isZero();
         assertThat(planner.planFor(12, 1)).isZero();
         assertThat(notified("STOCK_SHORTAGE", "model_id", 12)).containsExactly(2L);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sharely_core.transfer WHERE id > ?", Long.class,
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM transfer WHERE id > ?", Long.class,
                 SEED_TRANSFERS)).isZero();
     }
 
     @Test
     void staleTransferIsReportedToManagerWhoCancelsIt() throws Exception {
         long transferId = jdbc.queryForObject("""
-                INSERT INTO sharely_core.transfer (unit_id, from_point_id, to_point_id, reason, created_at)
+                INSERT INTO transfer (unit_id, from_point_id, to_point_id, reason, created_at)
                 VALUES (23, 1, 3, 'AUTO', NOW() - INTERVAL '25 hours') RETURNING id""", Long.class);
 
         assertThat(planner.remindStale()).isEqualTo(1);
@@ -140,13 +140,13 @@ class TransferFlowIntegrationTest extends IntegrationTest {
     }
 
     private String unit(long unitId) {
-        return jdbc.queryForObject("SELECT status || '/' || point_id FROM sharely_core.equipment_unit WHERE id = ?",
+        return jdbc.queryForObject("SELECT status || '/' || point_id FROM equipment_unit WHERE id = ?",
                 String.class, unitId);
     }
 
     private List<Long> notified(String type, String key, long value) {
         return jdbc.queryForList("""
-                SELECT DISTINCT (payload ->> 'user_id')::BIGINT AS user_id FROM sharely_core.outbox_event
+                SELECT DISTINCT (payload ->> 'user_id')::BIGINT AS user_id FROM outbox_event
                 WHERE target = 'NOTIFY' AND event_type = ? AND payload ->> ? = ?
                 ORDER BY user_id""", Long.class, type, key, String.valueOf(value));
     }

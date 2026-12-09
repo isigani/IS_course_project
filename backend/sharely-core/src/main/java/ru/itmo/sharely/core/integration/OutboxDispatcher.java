@@ -9,7 +9,7 @@ import org.hibernate.LockOptions;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
-import ru.itmo.sharely.core.entity.OutboxEvent;
+import ru.itmo.sharely.core.entity.system.OutboxEvent;
 
 import java.time.OffsetDateTime;
 import java.util.EnumSet;

@@ -55,7 +55,7 @@ class CabinetIntegrationTest {
         long foreign = insert(OTHER_CLIENT, "CABINET");
         String client = TestTokens.issue(encoder, security, CLIENT, Roles.CLIENT);
         long unread = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM sharely_notify.notification
+                SELECT COUNT(*) FROM notification
                 WHERE user_id = ? AND channel = 'CABINET' AND read_at IS NULL""", Long.class, CLIENT);
 
         call(get("/api/cabinet/notifications/unread"), client)
@@ -75,14 +75,14 @@ class CabinetIntegrationTest {
 
         call(post("/api/cabinet/notifications/read-all"), client).andExpect(jsonPath("$.count").value(0));
         call(get("/api/cabinet/notifications/unread"), client).andExpect(jsonPath("$.count").value(0));
-        assertThat(jdbc.queryForObject("SELECT read_at IS NULL FROM sharely_notify.notification WHERE id = ?",
+        assertThat(jdbc.queryForObject("SELECT read_at IS NULL FROM notification WHERE id = ?",
                 Boolean.class, foreign)).isTrue();
         mvc.perform(get("/api/cabinet/notifications")).andExpect(status().isUnauthorized());
     }
 
     private long insert(long userId, String channel) {
         return jdbc.queryForObject("""
-                INSERT INTO sharely_notify.notification (user_id, channel, type, title, body)
+                INSERT INTO notification (user_id, channel, type, title, body)
                 VALUES (?, ?, 'TEST', 'Проверка', 'Текст') RETURNING id""", Long.class, userId, channel);
     }
 

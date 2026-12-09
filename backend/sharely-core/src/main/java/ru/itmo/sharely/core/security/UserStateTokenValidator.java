@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import ru.itmo.sharely.common.security.JwtConfig;
-import ru.itmo.sharely.core.repository.AppUserRepository;
+import ru.itmo.sharely.core.repository.user.AppUserRepository;
 
 @Component
 @RequiredArgsConstructor

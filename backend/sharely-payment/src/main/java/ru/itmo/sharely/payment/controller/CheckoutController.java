@@ -1,5 +1,6 @@
 package ru.itmo.sharely.payment.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -21,6 +22,7 @@ import ru.itmo.sharely.payment.dto.PaymentDto;
 import ru.itmo.sharely.payment.service.checkout.CheckoutService;
 
 @Validated
+@Tag(name = "01. Платежи и Stripe", description = "Оплата через Stripe (тестовый режим / эмулятор), подтверждение тестовой картой, возвраты и webhook")
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor

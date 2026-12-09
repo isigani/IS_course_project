@@ -63,7 +63,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
         assertThat(automation.applyPaidExtensions()).isEqualTo(1);
         assertThat(automation.applyPaidExtensions()).isZero();
-        assertThat(jdbc.queryForMap("SELECT end_date, rent_amount FROM sharely_core.rental WHERE id = ?", rentalId))
+        assertThat(jdbc.queryForMap("SELECT end_date, rent_amount FROM rental WHERE id = ?", rentalId))
                 .containsEntry("end_date", Date.valueOf(today.plusDays(3)))
                 .containsEntry("rent_amount", new BigDecimal("2040.00"));
     }
@@ -112,7 +112,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
         assertThat(rentalStatus(rentalId)).isEqualTo("CLOSED");
         assertThat(unitStatus(rentalId)).isEqualTo("SOLD");
-        assertThat(jdbc.queryForObject("SELECT status FROM sharely_core.buyout WHERE rental_id = ?", String.class,
+        assertThat(jdbc.queryForObject("SELECT status FROM buyout WHERE rental_id = ?", String.class,
                 rentalId)).isEqualTo("PAID");
         assertThat(outbox("RATING", "RATING_CHANGE", rentalId)).containsEntry("event_type", "BUYOUT");
         assertThat(outboxCount("PAYMENT", "REFUND_PAYMENT", rentalId)).isZero();
@@ -120,7 +120,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
     @Test
     void cheapBuyoutCompletesAtOnceAndReturnsDifference() throws Exception {
-        jdbc.update("UPDATE sharely_core.equipment_unit SET buyout_price = 20000 WHERE id = 18");
+        jdbc.update("UPDATE equipment_unit SET buyout_price = 20000 WHERE id = 18");
         try {
             long rentalId = issued(8, 2, EMPLOYEE_POINT_2);
             String client = login(CLIENT, SEED_PASSWORD);
@@ -136,7 +136,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.detail").value(containsString("не предусмотрен")));
         } finally {
-            jdbc.update("UPDATE sharely_core.equipment_unit SET buyout_price = 48000 WHERE id = 18");
+            jdbc.update("UPDATE equipment_unit SET buyout_price = 48000 WHERE id = 18");
         }
     }
 
@@ -208,7 +208,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
         assertThat(rentalStatus(rentalId)).isEqualTo("CONFIRMED");
         assertThat(outboxCount("NOTIFY", "BOOKING_CONFIRMED", rentalId)).isEqualTo(2);
         assertThat(jdbc.queryForObject("""
-                SELECT COUNT(*) FROM sharely_core.outbox_event
+                SELECT COUNT(*) FROM outbox_event
                 WHERE event_type = 'BOOKING_CONFIRMED' AND payload ->> 'body' LIKE ?""", Long.class,
                 "%№" + rentalId + "%")).isEqualTo(2);
     }
@@ -228,7 +228,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
         long late = book(1, 3, 0, 1);
         BigDecimal latePaid = pay(late);
         BigDecimal dayCost = jdbc.queryForObject(
-                "SELECT ROUND(rent_amount / 2, 2) FROM sharely_core.rental WHERE id = ?", BigDecimal.class, late);
+                "SELECT ROUND(rent_amount / 2, 2) FROM rental WHERE id = ?", BigDecimal.class, late);
         perform(post("/api/bookings/" + late + "/cancel"), client, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lateCancel").value(true))
@@ -254,20 +254,20 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     @Test
     void unpaidBookingExpiresThroughStoredProcedure() throws Exception {
         long rentalId = book(3, 1, 60, 61);
-        jdbc.update("UPDATE sharely_core.rental SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = ?", rentalId);
+        jdbc.update("UPDATE rental SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = ?", rentalId);
 
         automation.expireUnpaid();
 
         assertThat(rentalStatus(rentalId)).isEqualTo("CANCELLED");
         assertThat(jdbc.queryForObject("""
-                SELECT booking_blocked_until > NOW() FROM sharely_core.client_profile WHERE id = ?""",
+                SELECT booking_blocked_until > NOW() FROM client_profile WHERE id = ?""",
                 Boolean.class, CLIENT_ID)).isTrue();
     }
 
     @Test
     void trustLevelAndVerificationLimitsAreEnforced() throws Exception {
         String client = login(CLIENT, SEED_PASSWORD);
-        jdbc.update("UPDATE sharely_core.client_profile SET rating = 20 WHERE id = ?", CLIENT_ID);
+        jdbc.update("UPDATE client_profile SET rating = 20 WHERE id = ?", CLIENT_ID);
         perform(post("/api/bookings/quote"), client, request(4, 2, 10, 11))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("класса B")));
@@ -275,12 +275,12 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("3 суток")));
 
-        jdbc.update("UPDATE sharely_core.client_profile SET rating = 5 WHERE id = ?", CLIENT_ID);
+        jdbc.update("UPDATE client_profile SET rating = 5 WHERE id = ?", CLIENT_ID);
         perform(post("/api/bookings/quote"), client, request(1, 1, 10, 11))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("заблокирована")));
 
-        jdbc.update("UPDATE sharely_core.client_profile SET rating = 70, debt = 500 WHERE id = ?", CLIENT_ID);
+        jdbc.update("UPDATE client_profile SET rating = 70, debt = 500 WHERE id = ?", CLIENT_ID);
         perform(post("/api/bookings/quote"), client, request(1, 1, 10, 11))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("задолженности")));
@@ -302,7 +302,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     void fullRentalWithOverdueAndDamagesSettlesDeposit() throws Exception {
         long rentalId = book(3, 2, 0, 1);
         pay(rentalId);
-        String code = jdbc.queryForObject("SELECT pickup_code FROM sharely_core.rental WHERE id = ?", String.class,
+        String code = jdbc.queryForObject("SELECT pickup_code FROM rental WHERE id = ?", String.class,
                 rentalId);
         String employee = login(EMPLOYEE_POINT_2, SEED_PASSWORD);
 
@@ -316,7 +316,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
                 .andExpect(jsonPath("$.rental.status").value("ACTIVE"));
         assertThat(unitStatus(rentalId)).isEqualTo("RENTED");
 
-        jdbc.update("UPDATE sharely_core.rental SET start_date = ?, end_date = ? WHERE id = ?",
+        jdbc.update("UPDATE rental SET start_date = ?, end_date = ? WHERE id = ?",
                 today.minusDays(4), today.minusDays(2), rentalId);
         assertThat(automation.markOverdue()).isGreaterThanOrEqualTo(1);
         assertThat(rentalStatus(rentalId)).isEqualTo("OVERDUE");
@@ -354,7 +354,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
         assertThat(unitStatus(rentalId)).isEqualTo("READY");
         assertThat(outbox("PAYMENT", "REFUND_PAYMENT", rentalId).get("amount")).isEqualTo("1700.00");
         assertThat(jdbc.queryForList("""
-                SELECT payload ->> 'event_type' FROM sharely_core.outbox_event
+                SELECT payload ->> 'event_type' FROM outbox_event
                 WHERE target = 'RATING' AND payload ->> 'rental_id' = ? ORDER BY id""", String.class,
                 String.valueOf(rentalId))).containsExactly("OVERDUE", "DIRT", "MINOR_DAMAGE");
         damage(inspectionId, technician, 2).andExpect(status().isConflict());
@@ -364,7 +364,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     void deductionsAboveDepositCreateDebtAndUnitGoesToRepair() throws Exception {
         long rentalId = book(10, 3, 0, 0);
         pay(rentalId);
-        String code = jdbc.queryForObject("SELECT pickup_code FROM sharely_core.rental WHERE id = ?", String.class,
+        String code = jdbc.queryForObject("SELECT pickup_code FROM rental WHERE id = ?", String.class,
                 rentalId);
         String employee = login(EMPLOYEE_POINT_3, SEED_PASSWORD);
         issue(rentalId, employee, code).andExpect(status().isOk());
@@ -388,10 +388,10 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
         assertThat(unitStatus(rentalId)).isEqualTo("REPAIR");
         assertThat(outboxCount("PAYMENT", "REFUND_PAYMENT", rentalId)).isZero();
-        assertThat(jdbc.queryForObject("SELECT debt FROM sharely_core.client_profile WHERE id = ?", BigDecimal.class,
+        assertThat(jdbc.queryForObject("SELECT debt FROM client_profile WHERE id = ?", BigDecimal.class,
                 CLIENT_ID)).isEqualByComparingTo("8500");
 
-        long repairId = jdbc.queryForObject("SELECT id FROM sharely_core.repair WHERE inspection_id = ?", Long.class,
+        long repairId = jdbc.queryForObject("SELECT id FROM repair WHERE inspection_id = ?", Long.class,
                 inspectionId);
         perform(post("/api/operations/repairs/" + repairId + "/complete"), technician,
                 Map.of("cost", 1500, "workDone", "Заменены дуги тента"))
@@ -405,10 +405,10 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     void noShowHoldsOneDayAndLowersRating() throws Exception {
         long rentalId = book(1, 2, 0, 1);
         BigDecimal paid = pay(rentalId);
-        jdbc.update("UPDATE sharely_core.rental SET start_date = ?, end_date = ? WHERE id = ?",
+        jdbc.update("UPDATE rental SET start_date = ?, end_date = ? WHERE id = ?",
                 today.minusDays(1), today, rentalId);
         BigDecimal dayCost = jdbc.queryForObject(
-                "SELECT ROUND(rent_amount / 2, 2) FROM sharely_core.rental WHERE id = ?", BigDecimal.class, rentalId);
+                "SELECT ROUND(rent_amount / 2, 2) FROM rental WHERE id = ?", BigDecimal.class, rentalId);
 
         assertThat(automation.markNoShows()).isGreaterThanOrEqualTo(1);
 
@@ -422,10 +422,10 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     void clientWhoDoesNotReturnEquipmentIsBlockedOnce() throws Exception {
         long rentalId = book(6, 3, 0, 1);
         pay(rentalId);
-        String code = jdbc.queryForObject("SELECT pickup_code FROM sharely_core.rental WHERE id = ?", String.class,
+        String code = jdbc.queryForObject("SELECT pickup_code FROM rental WHERE id = ?", String.class,
                 rentalId);
         issue(rentalId, login(EMPLOYEE_POINT_3, SEED_PASSWORD), code).andExpect(status().isOk());
-        jdbc.update("UPDATE sharely_core.rental SET start_date = ?, end_date = ?, status = 'OVERDUE' WHERE id = ?",
+        jdbc.update("UPDATE rental SET start_date = ?, end_date = ?, status = 'OVERDUE' WHERE id = ?",
                 today.minusDays(8), today.minusDays(5), rentalId);
 
         assertThat(automation.blockNotReturned()).isEqualTo(1);
@@ -433,10 +433,10 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
         assertThat(outbox("RATING", "RATING_CHANGE", rentalId)).containsEntry("event_type", "NOT_RETURNED");
         assertThat(jdbc.queryForObject("""
-                SELECT booking_blocked_until > NOW() + INTERVAL '1 year' FROM sharely_core.client_profile WHERE id = ?""",
+                SELECT booking_blocked_until > NOW() + INTERVAL '1 year' FROM client_profile WHERE id = ?""",
                 Boolean.class, CLIENT_ID)).isTrue();
-        jdbc.update("UPDATE sharely_core.equipment_unit SET status = 'READY' WHERE id = "
-                + "(SELECT unit_id FROM sharely_core.rental WHERE id = ?)", rentalId);
+        jdbc.update("UPDATE equipment_unit SET status = 'READY' WHERE id = "
+                + "(SELECT unit_id FROM rental WHERE id = ?)", rentalId);
     }
 
     private long book(long modelId, long pointId, int startOffset, int endOffset) throws Exception {
@@ -446,7 +446,7 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
     private long issued(long modelId, long pointId, String employee) throws Exception {
         long rentalId = book(modelId, pointId, 0, 1);
         pay(rentalId);
-        String code = jdbc.queryForObject("SELECT pickup_code FROM sharely_core.rental WHERE id = ?", String.class,
+        String code = jdbc.queryForObject("SELECT pickup_code FROM rental WHERE id = ?", String.class,
                 rentalId);
         issue(rentalId, login(employee, SEED_PASSWORD), code).andExpect(status().isOk());
         return rentalId;
@@ -454,14 +454,14 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
 
     private long lastPaymentEventId(long rentalId) {
         return jdbc.queryForObject("""
-                SELECT MAX(id) FROM sharely_core.outbox_event
+                SELECT MAX(id) FROM outbox_event
                 WHERE event_type = 'CREATE_PAYMENT' AND payload ->> 'rental_id' = ?""", Long.class,
                 String.valueOf(rentalId));
     }
 
     private void paySpecific(long rentalId, String type, BigDecimal amount, long eventId) {
         jdbc.update("""
-                INSERT INTO sharely_payment.payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key)
+                INSERT INTO payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key)
                 VALUES (?, ?, ?, 'SUCCEEDED', ?, ?)""", rentalId, type, amount, "pi_x_" + eventId, "outbox-" + eventId);
     }
 }

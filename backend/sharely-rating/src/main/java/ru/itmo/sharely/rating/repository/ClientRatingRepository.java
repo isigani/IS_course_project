@@ -22,27 +22,27 @@ public class ClientRatingRepository {
     private final JdbcClient jdbc;
 
     public Optional<Long> clientOfRental(long rentalId) {
-        return jdbc.sql("SELECT client_id FROM sharely_core.rental WHERE id = ?")
+        return jdbc.sql("SELECT client_id FROM rental WHERE id = ?")
                 .param(rentalId).query(Long.class).optional();
     }
 
     public Optional<Long> clientOfUser(long userId) {
-        return jdbc.sql("SELECT id FROM sharely_core.client_profile WHERE user_id = ?")
+        return jdbc.sql("SELECT id FROM client_profile WHERE user_id = ?")
                 .param(userId).query(Long.class).optional();
     }
 
     public Optional<Integer> lockRating(long clientId) {
-        return jdbc.sql("SELECT rating FROM sharely_core.client_profile WHERE id = ? FOR UPDATE")
+        return jdbc.sql("SELECT rating FROM client_profile WHERE id = ? FOR UPDATE")
                 .param(clientId).query(Integer.class).optional();
     }
 
     public void updateRating(long clientId, int rating) {
-        jdbc.sql("UPDATE sharely_core.client_profile SET rating = ? WHERE id = ?")
+        jdbc.sql("UPDATE client_profile SET rating = ? WHERE id = ?")
                 .params(rating, clientId).update();
     }
 
     public Optional<BigDecimal> settingNumber(String key) {
-        return jdbc.sql("SELECT sharely_core.get_setting_num(?)")
+        return jdbc.sql("SELECT get_setting_num(?)")
                 .param(key).query(BigDecimal.class).list().stream().filter(Objects::nonNull).findFirst();
     }
 
@@ -51,8 +51,8 @@ public class ClientRatingRepository {
                         SELECT cp.id, cp.rating, cp.booking_blocked_until IS NOT NULL
                                    AND cp.booking_blocked_until > NOW() AS blocked,
                                %s
-                        FROM sharely_core.client_profile cp
-                        JOIN sharely_core.trust_level tl ON tl.id = cp.trust_level_id
+                        FROM client_profile cp
+                        JOIN trust_level tl ON tl.id = cp.trust_level_id
                         WHERE cp.id = ?""".formatted(LEVEL_COLUMNS))
                 .param(clientId)
                 .query((rs, row) -> RatingDto.Summary.of(rs.getLong("id"), rs.getInt("rating"),
@@ -62,7 +62,7 @@ public class ClientRatingRepository {
 
     private Optional<RatingDto.TrustLevel> nextLevel(int currentMax) {
         return jdbc.sql("""
-                        SELECT %s FROM sharely_core.trust_level tl
+                        SELECT %s FROM trust_level tl
                         WHERE tl.min_rating > ? ORDER BY tl.min_rating LIMIT 1""".formatted(LEVEL_COLUMNS))
                 .param(currentMax)
                 .query((rs, row) -> level(rs))

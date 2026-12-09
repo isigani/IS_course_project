@@ -6,9 +6,19 @@ spring:
     name: sharely-core
   config:
     import: classpath:sharely-common.yml
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: sharely-core (19080)
+        url: /v3/api-docs
+      - name: sharely-payment (19081)
+        url: ${PAYMENT_URL:http://localhost:19081}/v3/api-docs
+      - name: sharely-rating (19082)
+        url: ${RATING_URL:http://localhost:19082}/v3/api-docs
+      - name: sharely-notify (19083)
+        url: ${NOTIFY_URL:http://localhost:19083}/v3/api-docs
+    urls-primary-name: sharely-core (19080)
 
 sharely:
   passport:

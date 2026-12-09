@@ -1,5 +1,6 @@
 package ru.itmo.sharely.notify.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.sharely.notify.dto.NotificationDto;
 import ru.itmo.sharely.notify.service.CabinetService;
 
+@Tag(name = "01. Кабинет уведомлений", description = "Личные уведомления клиента, счётчик непрочитанных и отметка прочтения")
 @RestController
 @RequestMapping("/api/cabinet/notifications")
 @RequiredArgsConstructor

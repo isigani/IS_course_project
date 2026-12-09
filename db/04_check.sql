@@ -1,5 +1,4 @@
 \set QUIET on
-SET search_path TO sharely_core;
 BEGIN;
 
 CREATE PROCEDURE pg_temp.expect_error(p_title TEXT, p_sql TEXT) AS $$
@@ -43,18 +42,18 @@ CALL pg_temp.expect_error('Один паспорт у двух клиентов'
   $q$UPDATE client_profile SET passport_encrypted = '\x00', passport_hash = (SELECT passport_hash FROM
      client_profile WHERE id = 1), verification = 'PENDING' WHERE id = 8$q$);
 CALL pg_temp.expect_error('Возврат больше платежа',
-  $q$INSERT INTO sharely_payment.payment (rental_id, type, amount, refund_of_id, idempotency_key)
-     SELECT rental_id, 'REFUND', amount + 1, id, 'test-refund' FROM sharely_payment.payment
+  $q$INSERT INTO payment (rental_id, type, amount, refund_of_id, idempotency_key)
+     SELECT rental_id, 'REFUND', amount + 1, id, 'test-refund' FROM payment
      WHERE idempotency_key = 'rent-101'$q$);
 CALL pg_temp.expect_error('Повтор ключа идемпотентности',
-  $q$INSERT INTO sharely_payment.payment (rental_id, type, amount, idempotency_key)
+  $q$INSERT INTO payment (rental_id, type, amount, idempotency_key)
      VALUES (101, 'EXTENSION', 100, 'rent-101')$q$);
 CALL pg_temp.expect_error('Отзыв до завершения аренды',
-  $q$INSERT INTO sharely_rating.review (rental_id, score) VALUES (101, 5)$q$);
+  $q$INSERT INTO review (rental_id, score) VALUES (101, 5)$q$);
 CALL pg_temp.expect_error('Второй действующий отзыв по аренде',
-  $q$INSERT INTO sharely_rating.review (rental_id, score) VALUES (1, 4)$q$);
+  $q$INSERT INTO review (rental_id, score) VALUES (1, 4)$q$);
 CALL pg_temp.expect_error('Изменение истории рейтинга',
-  $q$UPDATE sharely_rating.rating_event SET delta = 100 WHERE id = 1$q$);
+  $q$UPDATE rating_event SET delta = 100 WHERE id = 1$q$);
 CALL pg_temp.expect_error('Пересечение диапазонов уровней',
   $q$INSERT INTO trust_level VALUES (6, 'TEST', 'Тест', 50, 70, 1, 1, 1, 'A', 0)$q$);
 CALL pg_temp.expect_error('Зачет аренды больше 30 % цены',
@@ -73,7 +72,7 @@ SELECT m.id, m.name, m.daily_rate, m.cost_class,
                 WHERE r.unit_id = u.id AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
                   AND r.start_date <= CURRENT_DATE + 3 + 1 AND r.end_date + 1 >= CURRENT_DATE + 1)) AS free_count,
        (SELECT ROUND(AVG(rv.score), 1)
-          FROM sharely_rating.review AS rv
+          FROM review AS rv
           JOIN rental AS r ON r.id = rv.rental_id
           JOIN equipment_unit AS u ON u.id = r.unit_id
          WHERE u.model_id = m.id AND NOT rv.hidden) AS avg_score

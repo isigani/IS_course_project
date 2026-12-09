@@ -1,5 +1,3 @@
-SET search_path TO sharely_core;
-
 INSERT INTO trust_level (id, code, name, min_rating, max_rating, deposit_coef, max_days,
                          max_active_rentals, max_cost_class, discount_percent) VALUES
     (1, 'BLOCKED',  'Заблокирован',  0,   9, 1.50,  0, 0, NULL, 0),
@@ -141,19 +139,19 @@ INSERT INTO damage_price (id, name, severity, amount) VALUES
     (6, 'Не включается, нужен ремонт',              'MAJOR', 12000);
 
 CREATE FUNCTION pg_temp.get_setting_num(p_key VARCHAR) RETURNS NUMERIC AS $$
-    SELECT value::NUMERIC FROM sharely_core.setting WHERE key = p_key;
+    SELECT value::NUMERIC FROM setting WHERE key = p_key;
 $$ LANGUAGE sql STABLE;
 
 CREATE FUNCTION pg_temp.calc_price(p_client BIGINT, p_model BIGINT, p_start DATE, p_end DATE, p_delivery VARCHAR)
 RETURNS TABLE (days INTEGER, discount_percent INTEGER, rent_amount NUMERIC,
                deposit_amount NUMERIC, delivery_cost NUMERIC, total NUMERIC) AS $$
 DECLARE
-    v_model sharely_core.equipment_model%ROWTYPE;
-    v_level sharely_core.trust_level%ROWTYPE;
+    v_model equipment_model%ROWTYPE;
+    v_level trust_level%ROWTYPE;
 BEGIN
-    SELECT * INTO v_model FROM sharely_core.equipment_model WHERE id = p_model;
-    SELECT l.* INTO v_level FROM sharely_core.client_profile AS c
-        JOIN sharely_core.trust_level AS l ON l.id = c.trust_level_id WHERE c.id = p_client;
+    SELECT * INTO v_model FROM equipment_model WHERE id = p_model;
+    SELECT l.* INTO v_level FROM client_profile AS c
+        JOIN trust_level AS l ON l.id = c.trust_level_id WHERE c.id = p_client;
     days := p_end - p_start + 1;
     discount_percent := CASE WHEN days >= 7 THEN pg_temp.get_setting_num('discount.days_7')
                              WHEN days >= 3 THEN pg_temp.get_setting_num('discount.days_3')
@@ -170,29 +168,29 @@ $$ LANGUAGE plpgsql STABLE;
 CREATE FUNCTION pg_temp.overdue_penalty(p_rental BIGINT, p_returned TIMESTAMPTZ) RETURNS NUMERIC AS $$
     SELECT ROUND(GREATEST(0, CEIL(EXTRACT(EPOCH FROM p_returned - (r.end_date + 1)::TIMESTAMPTZ) / 86400))
                  * m.daily_rate * pg_temp.get_setting_num('penalty.overdue_coef'), 2)
-    FROM sharely_core.rental AS r
-    JOIN sharely_core.equipment_unit AS u ON u.id = r.unit_id
-    JOIN sharely_core.equipment_model AS m ON m.id = u.model_id
+    FROM rental AS r
+    JOIN equipment_unit AS u ON u.id = r.unit_id
+    JOIN equipment_model AS m ON m.id = u.model_id
     WHERE r.id = p_rental;
 $$ LANGUAGE sql STABLE;
 
 CREATE FUNCTION pg_temp.buyout_quote(p_rental BIGINT)
 RETURNS TABLE (price NUMERIC, rent_credit NUMERIC, deposit_credit NUMERIC, to_pay NUMERIC, to_refund NUMERIC) AS $$
 DECLARE
-    v_r     sharely_core.rental%ROWTYPE;
+    v_r     rental%ROWTYPE;
     v_paid  NUMERIC;
 BEGIN
-    SELECT * INTO v_r FROM sharely_core.rental WHERE id = p_rental;
+    SELECT * INTO v_r FROM rental WHERE id = p_rental;
     IF v_r.status NOT IN ('ACTIVE', 'OVERDUE') THEN
         RAISE EXCEPTION 'Выкуп возможен только во время аренды';
     END IF;
     SELECT u.buyout_price INTO price
-    FROM sharely_core.equipment_unit AS u JOIN sharely_core.equipment_model AS m ON m.id = u.model_id
+    FROM equipment_unit AS u JOIN equipment_model AS m ON m.id = u.model_id
     WHERE u.id = v_r.unit_id AND m.buyout_allowed;
     IF price IS NULL THEN
         RAISE EXCEPTION 'Для этой единицы выкуп не разрешен';
     END IF;
-    SELECT COALESCE(SUM(amount), 0) INTO v_paid FROM sharely_payment.payment
+    SELECT COALESCE(SUM(amount), 0) INTO v_paid FROM payment
     WHERE rental_id = p_rental AND type IN ('RENT', 'EXTENSION') AND status = 'SUCCEEDED';
     rent_credit := LEAST(LEAST(v_paid, v_r.rent_amount), ROUND(price * pg_temp.get_setting_num('buyout.max_rent_credit'), 2));
     deposit_credit := v_r.deposit_amount;
@@ -208,10 +206,10 @@ DECLARE
     v_after SMALLINT;
 BEGIN
     SELECT GREATEST(0, LEAST(100, rating + p_delta)) INTO v_after
-    FROM sharely_core.client_profile WHERE id = p_client;
-    INSERT INTO sharely_rating.rating_event (client_id, rental_id, event_type, delta, rating_after, comment, created_at)
+    FROM client_profile WHERE id = p_client;
+    INSERT INTO rating_event (client_id, rental_id, event_type, delta, rating_after, comment, created_at)
     VALUES (p_client, p_rental, p_type, p_delta, v_after, p_comment, p_created);
-    UPDATE sharely_core.client_profile SET rating = v_after WHERE id = p_client;
+    UPDATE client_profile SET rating = v_after WHERE id = p_client;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -230,58 +228,58 @@ DECLARE
     v_refund NUMERIC;
     v_sev    VARCHAR;
 BEGIN
-    SELECT point_id, model_id INTO v_point, v_model FROM sharely_core.equipment_unit WHERE id = p_unit;
+    SELECT point_id, model_id INTO v_point, v_model FROM equipment_unit WHERE id = p_unit;
     SELECT * INTO v_price FROM pg_temp.calc_price(p_client, v_model, p_start, p_start + p_days - 1, 'PICKUP');
-    INSERT INTO sharely_core.rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
+    INSERT INTO rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
                                      rent_amount, discount_percent, deposit_amount, status, pickup_code, created_at)
     VALUES (p_client, p_unit, v_point, p_start, p_start + p_days - 1, 'PICKUP', v_price.rent_amount,
             v_price.discount_percent, v_price.deposit_amount, 'CONFIRMED',
             LPAD((v_model * 1111 + p_unit)::TEXT, 6, '0'), p_start - 3)
     RETURNING id INTO v_id;
-    INSERT INTO sharely_payment.payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
+    INSERT INTO payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
                                          card_last4, created_at)
     VALUES (v_id, 'RENT', v_price.rent_amount + v_price.deposit_amount, 'SUCCEEDED', 'pi_test_' || v_id,
             'rent-' || v_id, LPAD((v_id * 37 % 10000)::TEXT, 4, '0'), p_start - 3)
     RETURNING id INTO v_pay;
-    INSERT INTO sharely_core.handover_act (rental_id, act_type, employee_id, point_id, completeness,
+    INSERT INTO handover_act (rental_id, act_type, employee_id, point_id, completeness,
                                            client_confirmed_at, created_at)
     VALUES (v_id, 'ISSUE', p_employee, v_point, 'Полная комплектация', p_start + TIME '12:00', p_start + TIME '12:00');
-    UPDATE sharely_core.rental SET status = 'ACTIVE' WHERE id = v_id;
+    UPDATE rental SET status = 'ACTIVE' WHERE id = v_id;
 
     v_ret := p_start + p_days - 1 + p_late_days + TIME '18:00';
-    INSERT INTO sharely_core.handover_act (rental_id, act_type, employee_id, point_id, completeness, created_at)
+    INSERT INTO handover_act (rental_id, act_type, employee_id, point_id, completeness, created_at)
     VALUES (v_id, 'RETURN', p_employee, v_point, 'Полная комплектация', v_ret);
-    UPDATE sharely_core.rental
+    UPDATE rental
     SET status = 'INSPECTION', actual_return_at = v_ret,
         penalty_amount = pg_temp.overdue_penalty(v_id, v_ret)
     WHERE id = v_id;
 
-    INSERT INTO sharely_core.inspection (rental_id, technician_id, started_at)
+    INSERT INTO inspection (rental_id, technician_id, started_at)
     VALUES (v_id, p_tech, v_ret + INTERVAL '16 hours') RETURNING id INTO v_insp;
     IF p_damage IS NOT NULL THEN
-        INSERT INTO sharely_core.damage_item (inspection_id, damage_price_id, photo_url, comment)
+        INSERT INTO damage_item (inspection_id, damage_price_id, photo_url, comment)
         VALUES (v_insp, p_damage, '/uploads/damage/' || v_insp || '.jpg', 'Зафиксировано при техосмотре');
     END IF;
-    UPDATE sharely_core.inspection
+    UPDATE inspection
     SET result = CASE WHEN p_damage IS NULL THEN 'OK' ELSE 'DAMAGED' END, sanitized = TRUE,
         finished_at = v_ret + INTERVAL '17 hours'
     WHERE id = v_insp;
 
     SELECT r.penalty_amount + COALESCE(SUM(d.amount), 0) INTO v_ded
-    FROM sharely_core.rental AS r LEFT JOIN sharely_core.damage_item AS d ON d.inspection_id = v_insp
+    FROM rental AS r LEFT JOIN damage_item AS d ON d.inspection_id = v_insp
     WHERE r.id = v_id GROUP BY r.penalty_amount;
     v_refund := GREATEST(v_price.deposit_amount - v_ded, 0);
     IF v_refund > 0 THEN
-        INSERT INTO sharely_payment.payment (rental_id, type, amount, status, refund_of_id, stripe_payment_id,
+        INSERT INTO payment (rental_id, type, amount, status, refund_of_id, stripe_payment_id,
                                              idempotency_key, created_at)
         VALUES (v_id, 'REFUND', v_refund, 'SUCCEEDED', v_pay, 're_test_' || v_id, 'refund-' || v_id,
                 v_ret + INTERVAL '18 hours');
     END IF;
     IF v_ded > v_price.deposit_amount THEN
-        UPDATE sharely_core.client_profile SET debt = debt + v_ded - v_price.deposit_amount WHERE id = p_client;
+        UPDATE client_profile SET debt = debt + v_ded - v_price.deposit_amount WHERE id = p_client;
     END IF;
 
-    SELECT severity INTO v_sev FROM sharely_core.damage_price WHERE id = p_damage;
+    SELECT severity INTO v_sev FROM damage_price WHERE id = p_damage;
     IF p_late_days = 0 AND p_damage IS NULL THEN
         PERFORM pg_temp.add_rating(p_client, v_id, 'ON_TIME', 3, v_ret + INTERVAL '17 hours');
     END IF;
@@ -294,7 +292,7 @@ BEGIN
                 CASE v_sev WHEN 'DIRT' THEN 'DIRT' WHEN 'MINOR' THEN 'MINOR_DAMAGE' ELSE 'MAJOR_DAMAGE' END,
                 CASE v_sev WHEN 'DIRT' THEN -5 WHEN 'MINOR' THEN -10 ELSE -25 END, v_ret + INTERVAL '17 hours');
     END IF;
-    UPDATE sharely_core.rental SET status = 'CLOSED' WHERE id = v_id;
+    UPDATE rental SET status = 'CLOSED' WHERE id = v_id;
     RETURN v_id;
 END;
 $$ LANGUAGE plpgsql;
@@ -316,7 +314,7 @@ SELECT pg_temp.past_rental(6, 9,  CURRENT_DATE - 28, 2, 0, NULL, 5, 7);
 SELECT pg_temp.past_rental(6, 4,  CURRENT_DATE - 15, 3, 0, NULL, 5, 7);
 SELECT pg_temp.past_rental(4, 13, CURRENT_DATE - 18, 4, 0, 5,    5, 7);
 
-INSERT INTO sharely_rating.review (rental_id, score, text, hidden, created_at) VALUES
+INSERT INTO review (rental_id, score, text, hidden, created_at) VALUES
     (1,  5, 'Пылесос мощный, все насадки на месте, отмыли диван за вечер', FALSE, NOW() - INTERVAL '45 days'),
     (2,  5, 'Приставка в отличном состоянии, геймпады заряжены',           FALSE, NOW() - INTERVAL '37 days'),
     (3,  4, 'Проектор отличный, но тяжелый, лучше брать с доставкой',      FALSE, NOW() - INTERVAL '25 days'),
@@ -329,14 +327,14 @@ INSERT INTO sharely_rating.review (rental_id, score, text, hidden, created_at) V
 CREATE FUNCTION pg_temp.add_rental(p_id BIGINT, p_client BIGINT, p_unit BIGINT, p_start DATE, p_end DATE,
                                    p_status VARCHAR, p_code CHAR(6), p_created TIMESTAMPTZ,
                                    p_address VARCHAR DEFAULT NULL) RETURNS VOID AS $$
-    INSERT INTO sharely_core.rental (id, client_id, unit_id, point_id, start_date, end_date, delivery_type,
+    INSERT INTO rental (id, client_id, unit_id, point_id, start_date, end_date, delivery_type,
                                      delivery_address, rent_amount, discount_percent, deposit_amount, status,
                                      pickup_code, created_at, expires_at)
     SELECT p_id, p_client, u.id, u.point_id, p_start, p_end,
            CASE WHEN p_address IS NULL THEN 'PICKUP' ELSE 'COURIER' END, p_address,
            p.rent_amount, p.discount_percent, p.deposit_amount, p_status, p_code, p_created,
            CASE WHEN p_status = 'AWAITING_PAYMENT' THEN p_created + INTERVAL '30 minutes' END
-    FROM sharely_core.equipment_unit AS u,
+    FROM equipment_unit AS u,
          pg_temp.calc_price(p_client, u.model_id, p_start, p_end,
                                  CASE WHEN p_address IS NULL THEN 'PICKUP' ELSE 'COURIER' END) p
     WHERE u.id = p_unit;
@@ -377,21 +375,21 @@ INSERT INTO handover_act (rental_id, act_type, employee_id, point_id, completene
 VALUES (107, 'ISSUE', 3, 1, 'Приставка, 2 геймпада, кабели', NOW() - INTERVAL '12 days', NOW() - INTERVAL '12 days');
 UPDATE rental SET status = 'ACTIVE' WHERE id = 107;
 
-INSERT INTO sharely_payment.payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
+INSERT INTO payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
                                      card_last4, created_at)
 SELECT id, 'RENT', rent_amount + deposit_amount + CASE WHEN delivery_type = 'COURIER' THEN 300 ELSE 0 END,
        CASE WHEN id = 105 THEN 'PENDING' ELSE 'SUCCEEDED' END,
        CASE WHEN id = 105 THEN NULL ELSE 'pi_test_' || id END, 'rent-' || id,
        CASE WHEN id = 105 THEN NULL ELSE LPAD((id * 37 % 10000)::TEXT, 4, '0') END, created_at
 FROM rental WHERE id BETWEEN 101 AND 107;
-INSERT INTO sharely_payment.payment (rental_id, type, amount, status, refund_of_id, stripe_payment_id,
+INSERT INTO payment (rental_id, type, amount, status, refund_of_id, stripe_payment_id,
                                      idempotency_key, created_at)
 SELECT 106, 'REFUND', amount, 'SUCCEEDED', id, 're_test_106', 'refund-106', NOW() - INTERVAL '1 day'
-FROM sharely_payment.payment WHERE idempotency_key = 'rent-106';
+FROM payment WHERE idempotency_key = 'rent-106';
 
 INSERT INTO buyout (rental_id, price, rent_credit, deposit_credit, status, created_at)
 SELECT 107, price, rent_credit, deposit_credit, 'PAID', NOW() - INTERVAL '8 days' FROM pg_temp.buyout_quote(107);
-INSERT INTO sharely_payment.payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
+INSERT INTO payment (rental_id, type, amount, status, stripe_payment_id, idempotency_key,
                                      card_last4, created_at)
 SELECT 107, 'BUYOUT', to_pay, 'SUCCEEDED', 'pi_test_107b', 'buyout-107', '4242', NOW() - INTERVAL '8 days'
 FROM pg_temp.buyout_quote(107);
@@ -407,7 +405,7 @@ WHERE unit_id = 24;
 INSERT INTO transfer (unit_id, from_point_id, to_point_id, reason, created_by, created_at)
 VALUES (21, 3, 1, 'MANUAL', 2, NOW() - INTERVAL '2 hours');
 
-INSERT INTO sharely_notify.notification (user_id, channel, type, title, body, status, created_at, read_at) VALUES
+INSERT INTO notification (user_id, channel, type, title, body, status, created_at, read_at) VALUES
     (8,  'EMAIL',   'BOOKING_CONFIRMED', 'Бронь подтверждена', 'Бронь №101 подтверждена, код получения 204517', 'SENT', NOW() - INTERVAL '4 days', NULL),
     (8,  'CABINET', 'BOOKING_CONFIRMED', 'Бронь подтверждена', 'Бронь №101 подтверждена, код получения 204517', 'READ', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days'),
     (12, 'EMAIL',   'OVERDUE',           'Просрочка возврата', 'Срок аренды №102 закончился, верните оборудование', 'SENT', NOW() - INTERVAL '1 day', NULL),
@@ -430,4 +428,3 @@ SELECT SETVAL('equipment_unit_id_seq', (SELECT MAX(id) FROM equipment_unit));
 SELECT SETVAL('damage_price_id_seq', (SELECT MAX(id) FROM damage_price));
 SELECT SETVAL('rental_id_seq', (SELECT MAX(id) FROM rental));
 
-RESET search_path;

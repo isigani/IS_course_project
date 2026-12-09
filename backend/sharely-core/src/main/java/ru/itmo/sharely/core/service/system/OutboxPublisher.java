@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.entity.OutboxEvent;
+import ru.itmo.sharely.core.entity.system.OutboxEvent;
 
 import java.util.Collection;
 import java.util.HashMap;

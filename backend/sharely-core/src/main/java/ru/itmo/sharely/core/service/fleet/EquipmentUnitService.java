@@ -3,10 +3,10 @@ package ru.itmo.sharely.core.service.fleet;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.EquipmentUnitDto;
-import ru.itmo.sharely.core.entity.EquipmentModel;
-import ru.itmo.sharely.core.entity.EquipmentUnit;
-import ru.itmo.sharely.core.entity.PickupPoint;
+import ru.itmo.sharely.core.dto.fleet.EquipmentUnitDto;
+import ru.itmo.sharely.core.entity.catalog.EquipmentModel;
+import ru.itmo.sharely.core.entity.fleet.EquipmentUnit;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
 
 @Service
 public class EquipmentUnitService extends CrudService<EquipmentUnit, Long, EquipmentUnitDto.Request, EquipmentUnitDto.Response> {

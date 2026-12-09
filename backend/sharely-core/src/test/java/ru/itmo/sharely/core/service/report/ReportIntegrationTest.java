@@ -35,7 +35,7 @@ class ReportIntegrationTest extends IntegrationTest {
         }
         assertThat(net).isEqualByComparingTo(jdbc.queryForObject("""
                 SELECT COALESCE(SUM(CASE WHEN type = 'REFUND' THEN -amount ELSE amount END), 0)
-                FROM sharely_payment.payment
+                FROM payment
                 WHERE status = 'SUCCEEDED' AND created_at >= ? AND created_at < ?""", BigDecimal.class,
                 from, today.plusDays(1)));
     }
@@ -47,7 +47,7 @@ class ReportIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.from").value(today.minusDays(29).toString())));
         assertThat(utilization.get("rows").size()).isEqualTo(jdbc.queryForObject("""
-                SELECT COUNT(DISTINCT (point_id, model_id)) FROM sharely_core.equipment_unit
+                SELECT COUNT(DISTINCT (point_id, model_id)) FROM equipment_unit
                 WHERE status NOT IN ('WRITTEN_OFF', 'SOLD')""", Integer.class));
         utilization.get("rows").forEach(row -> assertThat(row.get("utilization").decimalValue())
                 .isBetween(BigDecimal.ZERO, new BigDecimal("100")));
@@ -59,7 +59,7 @@ class ReportIntegrationTest extends IntegrationTest {
 
         JsonNode overdue = body(perform(get("/api/management/reports/overdue"), manager).andExpect(status().isOk()));
         assertThat(overdue.size()).isEqualTo(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sharely_core.rental WHERE status = 'OVERDUE'", Integer.class));
+                "SELECT COUNT(*) FROM rental WHERE status = 'OVERDUE'", Integer.class));
         overdue.forEach(row -> assertThat(row.get("overdueDays").asInt()).isPositive());
     }
 

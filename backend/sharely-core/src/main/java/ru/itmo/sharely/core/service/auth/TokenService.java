@@ -9,9 +9,9 @@ import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.security.JwtConfig;
 import ru.itmo.sharely.common.security.Roles;
 import ru.itmo.sharely.common.security.SecurityProperties;
-import ru.itmo.sharely.core.dto.AppUserDto;
-import ru.itmo.sharely.core.dto.AuthDto;
-import ru.itmo.sharely.core.entity.AppUser;
+import ru.itmo.sharely.core.dto.user.AppUserDto;
+import ru.itmo.sharely.core.dto.auth.AuthDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
 
 import java.time.Duration;
 import java.time.Instant;

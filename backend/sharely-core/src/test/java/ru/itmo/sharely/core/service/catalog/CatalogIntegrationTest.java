@@ -23,7 +23,7 @@ class CatalogIntegrationTest extends IntegrationTest {
         assertThat(categories.size()).isGreaterThan(0);
         for (JsonNode c : categories) {
             Integer expected = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM sharely_core.equipment_model WHERE category_id = ? AND published",
+                    "SELECT COUNT(*) FROM equipment_model WHERE category_id = ? AND published",
                     Integer.class, c.get("id").asLong());
             assertThat(c.get("modelCount").asInt()).isEqualTo(expected);
         }
@@ -33,7 +33,7 @@ class CatalogIntegrationTest extends IntegrationTest {
     void searchReturnsOnlyPublishedModelsSortedByPrice() throws Exception {
         JsonNode page = getJson("/api/catalog/models?size=100");
         Integer published = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sharely_core.equipment_model WHERE published", Integer.class);
+                "SELECT COUNT(*) FROM equipment_model WHERE published", Integer.class);
         assertThat(page.at("/page/totalElements").asInt()).isEqualTo(published);
 
         List<Double> prices = new ArrayList<>();
@@ -94,7 +94,7 @@ class CatalogIntegrationTest extends IntegrationTest {
             assertThat(calendar.get(5).get("freeCount").asLong()).isEqualTo(before - 1);
             assertThat(calendar.get(6).get("freeCount").asLong()).isEqualTo(before);
         } finally {
-            jdbc.update("UPDATE sharely_core.rental SET status = 'CANCELLED' WHERE id = ?", rental);
+            jdbc.update("UPDATE rental SET status = 'CANCELLED' WHERE id = ?", rental);
         }
     }
 
@@ -151,11 +151,11 @@ class CatalogIntegrationTest extends IntegrationTest {
 
     private long bookUnit1(LocalDate start, LocalDate end) {
         return jdbc.queryForObject("""
-                INSERT INTO sharely_core.rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
+                INSERT INTO rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
                                                  rent_amount, deposit_amount, status, pickup_code)
                 SELECT c.id, 1, 1, ?, ?, 'PICKUP', 1800, 8000, 'CONFIRMED', '123456'
-                FROM sharely_core.client_profile AS c
-                JOIN sharely_core.app_user AS u ON u.id = c.user_id
+                FROM client_profile AS c
+                JOIN app_user AS u ON u.id = c.user_id
                 WHERE u.email = 'artem.k@mail.ru'
                 RETURNING id
                 """, Long.class, start, end);

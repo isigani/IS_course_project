@@ -3,8 +3,8 @@ package ru.itmo.sharely.core.service.user;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.TrustLevelDto;
-import ru.itmo.sharely.core.entity.TrustLevel;
+import ru.itmo.sharely.core.dto.user.TrustLevelDto;
+import ru.itmo.sharely.core.entity.user.TrustLevel;
 
 @Service
 public class TrustLevelService extends CrudService<TrustLevel, Integer, TrustLevelDto.Request, TrustLevelDto.Response> {

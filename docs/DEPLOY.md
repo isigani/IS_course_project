@@ -2,12 +2,12 @@
 
 Система состоит из четырех Spring Boot приложений и одной базы PostgreSQL:
 
-| Модуль          | Порт  | Схема БД          |
+| Модуль          | Порт  | Таблицы БД        |
 |-----------------|-------|-------------------|
-| sharely-core    | 19080 | `sharely_core`    |
-| sharely-payment | 19081 | `sharely_payment` |
-| sharely-rating  | 19082 | `sharely_rating`  |
-| sharely-notify  | 19083 | `sharely_notify`  |
+| sharely-core    | 19080 | Основные таблицы  |
+| sharely-payment | 19081 | `payment`         |
+| sharely-rating  | 19082 | `rating_event`, `review` |
+| sharely-notify  | 19083 | `notification`    |
 
 Нужны Java 17+, Maven 3.9+ и PostgreSQL 14+ (на helios уже есть).
 
@@ -23,23 +23,13 @@ JAR-файлы появятся в `backend/sharely-*/target/sharely-*-1.0.0.jar
 
 ## 2. База данных
 
-Схему создает Flyway при старте **ядра**: миграции `db/V1__create.sql` … `db/V5__repair_dispute_reports.sql`
-упакованы в JAR ядра. Остальные сервисы миграции не запускают, поэтому ядро стартует первым.
-
-История миграций хранится в таблице `public.sharely_schema_history`.
-
-Если база уже создавалась старыми скриптами (`install.sql` или ручной запуск без Flyway), перед первым запуском
-ядра ее нужно очистить, иначе Flyway упадет на `CREATE SCHEMA`:
+Все таблицы, функции и триггеры размещаются в схеме пользователя по умолчанию (на helios — личная схема `sXXXXXX` в базе `studs`). Перед первым запуском примените SQL-скрипты `db/V1__create.sql` … `db/V5__repair_dispute_reports.sql`:
 
 ```bash
-psql -h pg -d studs -f db/00_drop.sql
+psql -h pg -d studs -v ON_ERROR_STOP=1 -f db/V1__create.sql -f db/V2__indexes.sql -f db/V3__fill.sql -f db/V4__passport_access.sql -f db/V5__repair_dispute_reports.sql
 ```
 
-`00_drop.sql` удаляет четыре схемы и таблицу истории Flyway. Все данные пропадут, тестовые данные снова зальет
-миграция V3.
-
-Для ручной установки без приложения (например, чтобы проверить SQL) остается `psql -f db/install.sql`. Но после
-этого Flyway таблицу истории не найдет, поэтому перед запуском ядра снова выполните `00_drop.sql`.
+Приложения не запускают миграции и не выполняют DDL при старте (`spring.jpa.hibernate.ddl-auto=none`).
 
 ## 3. Переменные окружения
 

@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.catalog;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.ChecklistItemDto;
-import ru.itmo.sharely.core.entity.ChecklistItem;
-import ru.itmo.sharely.core.entity.EquipmentModel;
+import ru.itmo.sharely.core.dto.catalog.ChecklistItemDto;
+import ru.itmo.sharely.core.entity.catalog.ChecklistItem;
+import ru.itmo.sharely.core.entity.catalog.EquipmentModel;
 
 @Service
 public class ChecklistItemService extends CrudService<ChecklistItem, Long, ChecklistItemDto.Request, ChecklistItemDto.Response> {

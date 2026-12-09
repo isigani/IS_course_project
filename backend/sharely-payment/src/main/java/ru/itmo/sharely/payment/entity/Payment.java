@@ -21,7 +21,7 @@ import java.time.OffsetDateTime;
 @Getter
 @Setter
 @Entity
-@Table(name = "payment", schema = "sharely_payment")
+@Table(name = "payment")
 public class Payment {
 
     @Id

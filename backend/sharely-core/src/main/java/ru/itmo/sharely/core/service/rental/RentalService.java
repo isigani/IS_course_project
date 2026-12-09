@@ -3,11 +3,11 @@ package ru.itmo.sharely.core.service.rental;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.RentalDto;
-import ru.itmo.sharely.core.entity.ClientProfile;
-import ru.itmo.sharely.core.entity.EquipmentUnit;
-import ru.itmo.sharely.core.entity.PickupPoint;
-import ru.itmo.sharely.core.entity.Rental;
+import ru.itmo.sharely.core.dto.rental.RentalDto;
+import ru.itmo.sharely.core.entity.user.ClientProfile;
+import ru.itmo.sharely.core.entity.fleet.EquipmentUnit;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
+import ru.itmo.sharely.core.entity.rental.Rental;
 
 @Service
 public class RentalService extends CrudService<Rental, Long, RentalDto.Request, RentalDto.Response> {

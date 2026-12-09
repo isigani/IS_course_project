@@ -3,8 +3,8 @@ package ru.itmo.sharely.core.service.booking;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import ru.itmo.sharely.core.entity.OutboxEvent;
-import ru.itmo.sharely.core.entity.Rental;
+import ru.itmo.sharely.core.entity.system.OutboxEvent;
+import ru.itmo.sharely.core.entity.rental.Rental;
 import ru.itmo.sharely.core.service.system.OutboxPublisher;
 
 import java.math.BigDecimal;

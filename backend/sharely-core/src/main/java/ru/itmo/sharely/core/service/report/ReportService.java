@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.ApiException;
-import ru.itmo.sharely.core.dto.ReportDto;
-import ru.itmo.sharely.core.repository.ReportRepository;
+import ru.itmo.sharely.core.dto.report.ReportDto;
+import ru.itmo.sharely.core.repository.report.ReportRepository;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;

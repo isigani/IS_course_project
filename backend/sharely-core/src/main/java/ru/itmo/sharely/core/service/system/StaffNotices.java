@@ -2,7 +2,7 @@ package ru.itmo.sharely.core.service.system;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import ru.itmo.sharely.core.repository.StaffRepository;
+import ru.itmo.sharely.core.repository.user.StaffRepository;
 
 import java.util.LinkedHashSet;
 import java.util.List;

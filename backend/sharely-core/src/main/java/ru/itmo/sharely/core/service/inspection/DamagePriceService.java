@@ -3,8 +3,8 @@ package ru.itmo.sharely.core.service.inspection;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.DamagePriceDto;
-import ru.itmo.sharely.core.entity.DamagePrice;
+import ru.itmo.sharely.core.dto.inspection.DamagePriceDto;
+import ru.itmo.sharely.core.entity.inspection.DamagePrice;
 
 @Service
 public class DamagePriceService extends CrudService<DamagePrice, Long, DamagePriceDto.Request, DamagePriceDto.Response> {

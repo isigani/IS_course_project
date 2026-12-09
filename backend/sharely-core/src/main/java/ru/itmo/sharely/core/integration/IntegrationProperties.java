@@ -2,7 +2,7 @@ package ru.itmo.sharely.core.integration;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
-import ru.itmo.sharely.core.entity.OutboxEvent;
+import ru.itmo.sharely.core.entity.system.OutboxEvent;
 
 import java.net.URI;
 import java.time.Duration;

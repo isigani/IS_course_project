@@ -5,8 +5,8 @@ import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.AppUserDto;
-import ru.itmo.sharely.core.entity.AppUser;
+import ru.itmo.sharely.core.dto.user.AppUserDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
 
 @Service
 public class AppUserService extends CrudService<AppUser, Long, AppUserDto.Request, AppUserDto.Response> {

@@ -17,7 +17,7 @@ import java.time.OffsetDateTime;
 @Getter
 @Setter
 @Entity
-@Table(name = "notification", schema = "sharely_notify")
+@Table(name = "notification")
 public class Notification {
 
     @Id

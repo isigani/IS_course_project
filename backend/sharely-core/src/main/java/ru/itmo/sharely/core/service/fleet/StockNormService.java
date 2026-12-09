@@ -3,10 +3,10 @@ package ru.itmo.sharely.core.service.fleet;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.StockNormDto;
-import ru.itmo.sharely.core.entity.EquipmentModel;
-import ru.itmo.sharely.core.entity.PickupPoint;
-import ru.itmo.sharely.core.entity.StockNorm;
+import ru.itmo.sharely.core.dto.fleet.StockNormDto;
+import ru.itmo.sharely.core.entity.catalog.EquipmentModel;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
+import ru.itmo.sharely.core.entity.fleet.StockNorm;
 
 @Service
 public class StockNormService extends CrudService<StockNorm, StockNorm.Key, StockNormDto.Request, StockNormDto.Response> {

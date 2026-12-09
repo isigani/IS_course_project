@@ -1,10 +1,3 @@
-CREATE SCHEMA sharely_core;
-CREATE SCHEMA sharely_payment;
-CREATE SCHEMA sharely_rating;
-CREATE SCHEMA sharely_notify;
-
-SET search_path TO sharely_core;
-
 CREATE TABLE app_user (
     id             BIGSERIAL PRIMARY KEY,
     full_name      VARCHAR(150) NOT NULL CHECK (BTRIM(full_name) <> ''),
@@ -270,14 +263,14 @@ CREATE TABLE outbox_event (
     CHECK (status <> 'SENT' OR sent_at IS NOT NULL)
 );
 
-CREATE TABLE sharely_payment.payment (
+CREATE TABLE payment (
     id                BIGSERIAL PRIMARY KEY,
-    rental_id         BIGINT        NOT NULL REFERENCES sharely_core.rental (id),
+    rental_id         BIGINT        NOT NULL REFERENCES rental (id),
     type              VARCHAR(9)    NOT NULL CHECK (type IN ('RENT', 'EXTENSION', 'BUYOUT', 'REFUND')),
     amount            NUMERIC(12,2) NOT NULL CHECK (amount > 0),
     status            VARCHAR(9)    NOT NULL DEFAULT 'PENDING'
                       CHECK (status IN ('PENDING', 'SUCCEEDED', 'FAILED')),
-    refund_of_id      BIGINT        REFERENCES sharely_payment.payment (id),
+    refund_of_id      BIGINT        REFERENCES payment (id),
     stripe_payment_id VARCHAR(255)  UNIQUE,
     idempotency_key   VARCHAR(64)   NOT NULL UNIQUE,
     card_last4        CHAR(4)       CHECK (card_last4 ~ '^[0-9]{4}$'),
@@ -286,10 +279,10 @@ CREATE TABLE sharely_payment.payment (
     CHECK ((type = 'REFUND') = (refund_of_id IS NOT NULL))
 );
 
-CREATE TABLE sharely_rating.rating_event (
+CREATE TABLE rating_event (
     id           BIGSERIAL PRIMARY KEY,
-    client_id    BIGINT      NOT NULL REFERENCES sharely_core.client_profile (id),
-    rental_id    BIGINT      REFERENCES sharely_core.rental (id),
+    client_id    BIGINT      NOT NULL REFERENCES client_profile (id),
+    rental_id    BIGINT      REFERENCES rental (id),
     event_type   VARCHAR(14) NOT NULL
                  CHECK (event_type IN ('ON_TIME', 'LATE_CANCEL', 'NO_SHOW', 'OVERDUE', 'DIRT',
                                        'MINOR_DAMAGE', 'MAJOR_DAMAGE', 'NOT_RETURNED', 'BUYOUT', 'MANUAL')),
@@ -302,18 +295,18 @@ CREATE TABLE sharely_rating.rating_event (
     CHECK (event_type = 'MANUAL' OR rental_id IS NOT NULL)
 );
 
-CREATE TABLE sharely_rating.review (
+CREATE TABLE review (
     id         BIGSERIAL PRIMARY KEY,
-    rental_id  BIGINT      NOT NULL REFERENCES sharely_core.rental (id),
+    rental_id  BIGINT      NOT NULL REFERENCES rental (id),
     score      SMALLINT    NOT NULL CHECK (score BETWEEN 1 AND 5),
     text       VARCHAR(2000),
     hidden     BOOLEAN     NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE sharely_notify.notification (
+CREATE TABLE notification (
     id         BIGSERIAL PRIMARY KEY,
-    user_id    BIGINT       NOT NULL REFERENCES sharely_core.app_user (id),
+    user_id    BIGINT       NOT NULL REFERENCES app_user (id),
     channel    VARCHAR(7)   NOT NULL CHECK (channel IN ('EMAIL', 'CABINET')),
     type       VARCHAR(40)  NOT NULL,
     title      VARCHAR(200) NOT NULL,
@@ -324,54 +317,54 @@ CREATE TABLE sharely_notify.notification (
     CHECK ((status = 'READ') = (read_at IS NOT NULL))
 );
 
-CREATE UNIQUE INDEX rental_one_unpaid_uq ON sharely_core.rental (client_id)
+CREATE UNIQUE INDEX rental_one_unpaid_uq ON rental (client_id)
     WHERE status = 'AWAITING_PAYMENT';
 
-CREATE UNIQUE INDEX transfer_active_unit_uq ON sharely_core.transfer (unit_id)
+CREATE UNIQUE INDEX transfer_active_unit_uq ON transfer (unit_id)
     WHERE status IN ('CREATED', 'SENT');
 
-CREATE UNIQUE INDEX review_visible_uq ON sharely_rating.review (rental_id)
+CREATE UNIQUE INDEX review_visible_uq ON review (rental_id)
     WHERE NOT hidden;
 
-CREATE FUNCTION sharely_core.get_setting_num(p_key VARCHAR) RETURNS NUMERIC AS $$
-    SELECT value::NUMERIC FROM sharely_core.setting WHERE key = p_key;
+CREATE FUNCTION get_setting_num(p_key VARCHAR) RETURNS NUMERIC AS $$
+    SELECT value::NUMERIC FROM setting WHERE key = p_key;
 $$ LANGUAGE sql STABLE;
 
-CREATE FUNCTION sharely_core.free_units(p_model BIGINT, p_point BIGINT, p_start DATE, p_end DATE)
-RETURNS SETOF sharely_core.equipment_unit AS $$
+CREATE FUNCTION free_units(p_model BIGINT, p_point BIGINT, p_start DATE, p_end DATE)
+RETURNS SETOF equipment_unit AS $$
     SELECT u.*
-    FROM sharely_core.equipment_unit AS u
+    FROM equipment_unit AS u
     WHERE u.model_id = p_model
       AND u.point_id = p_point
       AND u.status IN ('READY', 'RENTED', 'INSPECTION')
       AND NOT EXISTS (
-          SELECT 1 FROM sharely_core.rental AS r
+          SELECT 1 FROM rental AS r
           WHERE r.unit_id = u.id
             AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
             AND r.start_date <= p_end + 1 AND r.end_date + 1 >= p_start)
     ORDER BY u.id;
 $$ LANGUAGE sql STABLE;
 
-CREATE FUNCTION sharely_core.search_models(p_start DATE, p_end DATE, p_category BIGINT DEFAULT NULL,
+CREATE FUNCTION search_models(p_start DATE, p_end DATE, p_category BIGINT DEFAULT NULL,
                                            p_point BIGINT DEFAULT NULL, p_max_rate NUMERIC DEFAULT NULL,
                                            p_text VARCHAR DEFAULT NULL)
 RETURNS TABLE (model_id BIGINT, name VARCHAR, daily_rate NUMERIC, cost_class CHAR,
                free_count BIGINT, avg_score NUMERIC) AS $$
     SELECT m.id, m.name, m.daily_rate, m.cost_class,
-           (SELECT COUNT(*) FROM sharely_core.equipment_unit AS u
+           (SELECT COUNT(*) FROM equipment_unit AS u
             WHERE u.model_id = m.id
               AND (p_point IS NULL OR u.point_id = p_point)
               AND u.status IN ('READY', 'RENTED', 'INSPECTION')
               AND NOT EXISTS (
-                  SELECT 1 FROM sharely_core.rental AS r
+                  SELECT 1 FROM rental AS r
                   WHERE r.unit_id = u.id AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
                     AND r.start_date <= p_end + 1 AND r.end_date + 1 >= p_start)),
            (SELECT ROUND(AVG(rv.score), 1)
-            FROM sharely_rating.review AS rv
-            JOIN sharely_core.rental AS r ON r.id = rv.rental_id
-            JOIN sharely_core.equipment_unit AS u ON u.id = r.unit_id
+            FROM review AS rv
+            JOIN rental AS r ON r.id = rv.rental_id
+            JOIN equipment_unit AS u ON u.id = r.unit_id
             WHERE u.model_id = m.id AND NOT rv.hidden)
-    FROM sharely_core.equipment_model AS m
+    FROM equipment_model AS m
     WHERE m.published
       AND (p_category IS NULL OR m.category_id = p_category)
       AND (p_max_rate IS NULL OR m.daily_rate <= p_max_rate)
@@ -379,24 +372,24 @@ RETURNS TABLE (model_id BIGINT, name VARCHAR, daily_rate NUMERIC, cost_class CHA
     ORDER BY m.daily_rate;
 $$ LANGUAGE sql STABLE;
 
-CREATE PROCEDURE sharely_core.expire_unpaid_bookings() AS $$
+CREATE PROCEDURE expire_unpaid_bookings() AS $$
 DECLARE
     r RECORD;
 BEGIN
-    FOR r IN SELECT id, client_id FROM sharely_core.rental
+    FOR r IN SELECT id, client_id FROM rental
              WHERE status = 'AWAITING_PAYMENT' AND expires_at < NOW()
              FOR UPDATE SKIP LOCKED
     LOOP
-        UPDATE sharely_core.rental SET status = 'CANCELLED' WHERE id = r.id;
-        UPDATE sharely_core.client_profile
+        UPDATE rental SET status = 'CANCELLED' WHERE id = r.id;
+        UPDATE client_profile
         SET booking_blocked_until = NOW() + MAKE_INTERVAL(mins =>
-            sharely_core.get_setting_num('booking.pause_minutes')::INTEGER)
+            get_setting_num('booking.pause_minutes')::INTEGER)
         WHERE id = r.client_id;
     END LOOP;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE FUNCTION sharely_core.check_user_role() RETURNS trigger AS $$
+CREATE FUNCTION check_user_role() RETURNS trigger AS $$
 DECLARE
     v_user_id BIGINT;
     v_role    VARCHAR;
@@ -405,7 +398,7 @@ BEGIN
     IF v_user_id IS NULL THEN
         RETURN NEW;
     END IF;
-    SELECT role INTO v_role FROM sharely_core.app_user WHERE id = v_user_id;
+    SELECT role INTO v_role FROM app_user WHERE id = v_user_id;
     IF NOT v_role = ANY (TG_ARGV[1:]) THEN
         RAISE EXCEPTION '%.%: пользователь % имеет роль %, а нужна одна из %',
             TG_TABLE_NAME, TG_ARGV[0], v_user_id, v_role, TG_ARGV[1:];
@@ -433,7 +426,7 @@ CREATE TRIGGER transfer_receiver_role_trg BEFORE INSERT OR UPDATE OF received_by
 CREATE TRIGGER setting_role_trg BEFORE INSERT OR UPDATE OF updated_by ON setting
     FOR EACH ROW EXECUTE FUNCTION check_user_role('updated_by', 'ADMIN');
 
-CREATE FUNCTION sharely_core.check_client_age() RETURNS trigger AS $$
+CREATE FUNCTION check_client_age() RETURNS trigger AS $$
 BEGIN
     IF NEW.birth_date > CURRENT_DATE - INTERVAL '18 years' THEN
         RAISE EXCEPTION 'Клиенту должно быть не меньше 18 лет';
@@ -445,10 +438,10 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER client_age_trg BEFORE INSERT OR UPDATE OF birth_date ON client_profile
     FOR EACH ROW EXECUTE FUNCTION check_client_age();
 
-CREATE FUNCTION sharely_core.set_trust_level() RETURNS trigger AS $$
+CREATE FUNCTION set_trust_level() RETURNS trigger AS $$
 BEGIN
     SELECT id INTO NEW.trust_level_id
-    FROM sharely_core.trust_level
+    FROM trust_level
     WHERE NEW.rating BETWEEN min_rating AND max_rating;
     IF NEW.trust_level_id IS NULL THEN
         RAISE EXCEPTION 'Нет уровня доверия для рейтинга %', NEW.rating;
@@ -460,14 +453,14 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER client_trust_level_trg BEFORE INSERT OR UPDATE OF rating, trust_level_id ON client_profile
     FOR EACH ROW EXECUTE FUNCTION set_trust_level();
 
-CREATE FUNCTION sharely_core.check_rental_unit() RETURNS trigger AS $$
+CREATE FUNCTION check_rental_unit() RETURNS trigger AS $$
 DECLARE
-    v_unit sharely_core.equipment_unit%ROWTYPE;
+    v_unit equipment_unit%ROWTYPE;
 BEGIN
     IF NEW.status IN ('CANCELLED', 'NO_SHOW') THEN
         RETURN NEW;
     END IF;
-    SELECT * INTO v_unit FROM sharely_core.equipment_unit WHERE id = NEW.unit_id FOR UPDATE;
+    SELECT * INTO v_unit FROM equipment_unit WHERE id = NEW.unit_id FOR UPDATE;
     IF TG_OP = 'INSERT' THEN
         IF v_unit.point_id <> NEW.point_id THEN
             RAISE EXCEPTION 'Единица % находится в другом пункте выдачи', NEW.unit_id;
@@ -477,7 +470,7 @@ BEGIN
         END IF;
     END IF;
     IF EXISTS (
-        SELECT 1 FROM sharely_core.rental AS r
+        SELECT 1 FROM rental AS r
         WHERE r.unit_id = NEW.unit_id
           AND r.id <> NEW.id
           AND r.status NOT IN ('CANCELLED', 'NO_SHOW')
@@ -493,7 +486,7 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER rental_unit_trg BEFORE INSERT OR UPDATE OF unit_id, start_date, end_date, status ON rental
     FOR EACH ROW EXECUTE FUNCTION check_rental_unit();
 
-CREATE FUNCTION sharely_core.check_rental_status() RETURNS trigger AS $$
+CREATE FUNCTION check_rental_status() RETURNS trigger AS $$
 BEGIN
     IF NEW.status = OLD.status THEN
         RETURN NEW;
@@ -514,11 +507,11 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER rental_status_trg BEFORE UPDATE OF status ON rental
     FOR EACH ROW EXECUTE FUNCTION check_rental_status();
 
-CREATE FUNCTION sharely_core.check_act_rental() RETURNS trigger AS $$
+CREATE FUNCTION check_act_rental() RETURNS trigger AS $$
 DECLARE
     v_status VARCHAR;
 BEGIN
-    SELECT status INTO v_status FROM sharely_core.rental WHERE id = NEW.rental_id;
+    SELECT status INTO v_status FROM rental WHERE id = NEW.rental_id;
     IF NEW.act_type = 'ISSUE' AND v_status <> 'CONFIRMED' THEN
         RAISE EXCEPTION 'Акт выдачи возможен только по подтвержденной брони (статус %)', v_status;
     END IF;
@@ -532,9 +525,9 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER handover_act_rental_trg BEFORE INSERT ON handover_act
     FOR EACH ROW EXECUTE FUNCTION check_act_rental();
 
-CREATE FUNCTION sharely_core.check_inspection_rental() RETURNS trigger AS $$
+CREATE FUNCTION check_inspection_rental() RETURNS trigger AS $$
 BEGIN
-    IF (SELECT status FROM sharely_core.rental WHERE id = NEW.rental_id) <> 'INSPECTION' THEN
+    IF (SELECT status FROM rental WHERE id = NEW.rental_id) <> 'INSPECTION' THEN
         RAISE EXCEPTION 'Техосмотр возможен только для аренды в статусе INSPECTION';
     END IF;
     RETURN NEW;
@@ -544,14 +537,14 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER inspection_rental_trg BEFORE INSERT ON inspection
     FOR EACH ROW EXECUTE FUNCTION check_inspection_rental();
 
-CREATE FUNCTION sharely_core.fill_damage_amount() RETURNS trigger AS $$
+CREATE FUNCTION fill_damage_amount() RETURNS trigger AS $$
 BEGIN
-    IF (SELECT finished_at FROM sharely_core.inspection WHERE id = NEW.inspection_id) IS NOT NULL THEN
+    IF (SELECT finished_at FROM inspection WHERE id = NEW.inspection_id) IS NOT NULL THEN
         RAISE EXCEPTION 'Техосмотр % уже завершен', NEW.inspection_id;
     END IF;
     IF NEW.amount IS NULL THEN
         SELECT amount * NEW.quantity INTO NEW.amount
-        FROM sharely_core.damage_price WHERE id = NEW.damage_price_id;
+        FROM damage_price WHERE id = NEW.damage_price_id;
     END IF;
     RETURN NEW;
 END;
@@ -560,22 +553,22 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER damage_item_amount_trg BEFORE INSERT OR UPDATE ON damage_item
     FOR EACH ROW EXECUTE FUNCTION fill_damage_amount();
 
-CREATE FUNCTION sharely_core.sync_transfer() RETURNS trigger AS $$
+CREATE FUNCTION sync_transfer() RETURNS trigger AS $$
 DECLARE
-    v_unit sharely_core.equipment_unit%ROWTYPE;
+    v_unit equipment_unit%ROWTYPE;
 BEGIN
-    SELECT * INTO v_unit FROM sharely_core.equipment_unit WHERE id = NEW.unit_id FOR UPDATE;
+    SELECT * INTO v_unit FROM equipment_unit WHERE id = NEW.unit_id FOR UPDATE;
     IF TG_OP = 'INSERT' THEN
         IF v_unit.point_id <> NEW.from_point_id OR v_unit.status <> 'READY' THEN
             RAISE EXCEPTION 'Единица % не готова к перемещению из пункта %', NEW.unit_id, NEW.from_point_id;
         END IF;
-        IF EXISTS (SELECT 1 FROM sharely_core.transfer AS t
-                   JOIN sharely_core.equipment_unit AS u ON u.id = t.unit_id
+        IF EXISTS (SELECT 1 FROM transfer AS t
+                   JOIN equipment_unit AS u ON u.id = t.unit_id
                    WHERE u.model_id = v_unit.model_id AND t.to_point_id = NEW.to_point_id
                      AND t.status IN ('CREATED', 'SENT')) THEN
             RAISE EXCEPTION 'В пункт % уже идет перемещение этой модели', NEW.to_point_id;
         END IF;
-        UPDATE sharely_core.equipment_unit SET status = 'TRANSFER_RESERVED' WHERE id = NEW.unit_id;
+        UPDATE equipment_unit SET status = 'TRANSFER_RESERVED' WHERE id = NEW.unit_id;
         RETURN NEW;
     END IF;
     IF NEW.status = OLD.status THEN
@@ -585,11 +578,11 @@ BEGIN
         RAISE EXCEPTION 'Перемещение %: нельзя перейти из % в %', OLD.id, OLD.status, NEW.status;
     END IF;
     IF NEW.status = 'SENT' THEN
-        UPDATE sharely_core.equipment_unit SET status = 'IN_TRANSIT' WHERE id = NEW.unit_id;
+        UPDATE equipment_unit SET status = 'IN_TRANSIT' WHERE id = NEW.unit_id;
     ELSIF NEW.status = 'RECEIVED' THEN
-        UPDATE sharely_core.equipment_unit SET status = 'READY', point_id = NEW.to_point_id WHERE id = NEW.unit_id;
+        UPDATE equipment_unit SET status = 'READY', point_id = NEW.to_point_id WHERE id = NEW.unit_id;
     ELSIF NEW.status = 'CANCELLED' THEN
-        UPDATE sharely_core.equipment_unit SET status = 'READY' WHERE id = NEW.unit_id;
+        UPDATE equipment_unit SET status = 'READY' WHERE id = NEW.unit_id;
     END IF;
     RETURN NEW;
 END;
@@ -598,7 +591,7 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER transfer_sync_trg BEFORE INSERT OR UPDATE OF status ON transfer
     FOR EACH ROW EXECUTE FUNCTION sync_transfer();
 
-CREATE FUNCTION sharely_core.touch_setting() RETURNS trigger AS $$
+CREATE FUNCTION touch_setting() RETURNS trigger AS $$
 BEGIN
     NEW.updated_at := NOW();
     RETURN NEW;
@@ -608,20 +601,20 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER setting_touch_trg BEFORE UPDATE ON setting
     FOR EACH ROW EXECUTE FUNCTION touch_setting();
 
-CREATE FUNCTION sharely_payment.check_refund() RETURNS trigger AS $$
+CREATE FUNCTION check_refund() RETURNS trigger AS $$
 DECLARE
-    v_orig     sharely_payment.payment%ROWTYPE;
+    v_orig     payment%ROWTYPE;
     v_refunded NUMERIC;
 BEGIN
     IF NEW.type <> 'REFUND' THEN
         RETURN NEW;
     END IF;
-    SELECT * INTO v_orig FROM sharely_payment.payment WHERE id = NEW.refund_of_id FOR UPDATE;
+    SELECT * INTO v_orig FROM payment WHERE id = NEW.refund_of_id FOR UPDATE;
     IF v_orig.type = 'REFUND' OR v_orig.status <> 'SUCCEEDED' OR v_orig.rental_id <> NEW.rental_id THEN
         RAISE EXCEPTION 'Возврат возможен только по успешному платежу той же аренды';
     END IF;
     SELECT COALESCE(SUM(amount), 0) INTO v_refunded
-    FROM sharely_payment.payment
+    FROM payment
     WHERE refund_of_id = NEW.refund_of_id AND status <> 'FAILED' AND id <> NEW.id;
     IF v_refunded + NEW.amount > v_orig.amount THEN
         RAISE EXCEPTION 'Сумма возвратов (%) больше исходного платежа (%)', v_refunded + NEW.amount, v_orig.amount;
@@ -630,28 +623,27 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER payment_refund_trg BEFORE INSERT OR UPDATE OF amount, refund_of_id ON sharely_payment.payment
-    FOR EACH ROW EXECUTE FUNCTION sharely_payment.check_refund();
+CREATE TRIGGER payment_refund_trg BEFORE INSERT OR UPDATE OF amount, refund_of_id ON payment
+    FOR EACH ROW EXECUTE FUNCTION check_refund();
 
-CREATE FUNCTION sharely_rating.forbid_change() RETURNS trigger AS $$
+CREATE FUNCTION forbid_change() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION 'Записи таблицы % нельзя изменять или удалять', TG_TABLE_NAME;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER rating_event_readonly_trg BEFORE UPDATE OR DELETE ON sharely_rating.rating_event
-    FOR EACH ROW EXECUTE FUNCTION sharely_rating.forbid_change();
+CREATE TRIGGER rating_event_readonly_trg BEFORE UPDATE OR DELETE ON rating_event
+    FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
-CREATE FUNCTION sharely_rating.check_review_rental() RETURNS trigger AS $$
+CREATE FUNCTION check_review_rental() RETURNS trigger AS $$
 BEGIN
-    IF (SELECT status FROM sharely_core.rental WHERE id = NEW.rental_id) <> 'CLOSED' THEN
+    IF (SELECT status FROM rental WHERE id = NEW.rental_id) <> 'CLOSED' THEN
         RAISE EXCEPTION 'Отзыв можно оставить только после завершения аренды';
     END IF;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER review_rental_trg BEFORE INSERT ON sharely_rating.review
-    FOR EACH ROW EXECUTE FUNCTION sharely_rating.check_review_rental();
+CREATE TRIGGER review_rental_trg BEFORE INSERT ON review
+    FOR EACH ROW EXECUTE FUNCTION check_review_rental();
 
-RESET search_path;

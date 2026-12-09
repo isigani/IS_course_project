@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-                    auth.requestMatchers("/error").permitAll();
+                    auth.requestMatchers("/error", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/api/events").hasRole(Roles.SERVICE);
                     auth.requestMatchers(HttpMethod.DELETE, "/api/**").hasRole(Roles.ADMIN);
                     moduleRules.orderedStream().forEach(rules -> rules.configure(auth));
@@ -75,6 +75,11 @@ public class SecurityConfig {
         cors.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
+        CorsConfiguration docsCors = new CorsConfiguration();
+        docsCors.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        docsCors.setAllowedMethods(List.of("GET", "OPTIONS"));
+        docsCors.setAllowedHeaders(List.of("*"));
+        source.registerCorsConfiguration("/v3/api-docs/**", docsCors);
         return source;
     }
 }

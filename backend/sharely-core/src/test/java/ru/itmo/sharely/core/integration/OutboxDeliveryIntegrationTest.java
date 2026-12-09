@@ -39,7 +39,7 @@ class OutboxDeliveryIntegrationTest extends IntegrationTest {
 
     @BeforeEach
     void reset() {
-        jdbc.update("UPDATE sharely_core.outbox_event SET status = 'SENT', sent_at = NOW() WHERE status = 'NEW'");
+        jdbc.update("UPDATE outbox_event SET status = 'SENT', sent_at = NOW() WHERE status = 'NEW'");
         circuitBreakers.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
         SERVICE.respond(202, 0);
     }
@@ -124,7 +124,7 @@ class OutboxDeliveryIntegrationTest extends IntegrationTest {
 
     private long newEvent(String target) {
         return jdbc.queryForObject("""
-                INSERT INTO sharely_core.outbox_event (target, event_type, payload)
+                INSERT INTO outbox_event (target, event_type, payload)
                 VALUES (?, 'TEST_EVENT', '{"user_id": 8, "title": "t", "body": "b"}')
                 RETURNING id
                 """, Long.class, target);
@@ -132,6 +132,6 @@ class OutboxDeliveryIntegrationTest extends IntegrationTest {
 
     private Map<String, Object> status(long id) {
         return jdbc.queryForMap(
-                "SELECT status, attempts, next_attempt_at FROM sharely_core.outbox_event WHERE id = ?", id);
+                "SELECT status, attempts, next_attempt_at FROM outbox_event WHERE id = ?", id);
     }
 }

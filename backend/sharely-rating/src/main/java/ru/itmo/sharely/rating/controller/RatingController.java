@@ -1,5 +1,6 @@
 package ru.itmo.sharely.rating.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,7 @@ import ru.itmo.sharely.rating.dto.ReviewDto;
 import ru.itmo.sharely.rating.service.RatingService;
 import ru.itmo.sharely.rating.service.ReviewService;
 
+@Tag(name = "01. Рейтинг и отзывы", description = "Просмотр рейтинга, уровней доверия, ручная корректировка и отзывы")
 @RestController
 @RequestMapping("/api/rating")
 @RequiredArgsConstructor

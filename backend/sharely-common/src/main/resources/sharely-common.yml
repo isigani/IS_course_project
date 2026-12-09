@@ -5,9 +5,6 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/studs}
     username: ${DB_USER:}
     password: ${DB_PASSWORD:}
-  flyway:
-    enabled: false
-    table: sharely_schema_history
   jpa:
     open-in-view: false
     hibernate:
@@ -28,4 +25,11 @@ sharely:
   security:
     jwt-secret: ${JWT_SECRET:}
     jwt-ttl: ${JWT_TTL:1h}
-    cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+    cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:19080,http://localhost:19081,http://localhost:19082,http://localhost:19083}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: true

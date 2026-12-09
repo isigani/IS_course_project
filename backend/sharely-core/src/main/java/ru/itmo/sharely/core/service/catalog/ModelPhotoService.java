@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.catalog;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.ModelPhotoDto;
-import ru.itmo.sharely.core.entity.EquipmentModel;
-import ru.itmo.sharely.core.entity.ModelPhoto;
+import ru.itmo.sharely.core.dto.catalog.ModelPhotoDto;
+import ru.itmo.sharely.core.entity.catalog.EquipmentModel;
+import ru.itmo.sharely.core.entity.catalog.ModelPhoto;
 
 @Service
 public class ModelPhotoService extends CrudService<ModelPhoto, Long, ModelPhotoDto.Request, ModelPhotoDto.Response> {

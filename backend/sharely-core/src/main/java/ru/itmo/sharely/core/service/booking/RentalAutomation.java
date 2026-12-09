@@ -5,10 +5,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.itmo.sharely.core.entity.Rental;
-import ru.itmo.sharely.core.repository.RentalChangesRepository;
-import ru.itmo.sharely.core.repository.RentalRepository;
-import ru.itmo.sharely.core.repository.RuleRepository;
+import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.repository.booking.RentalChangesRepository;
+import ru.itmo.sharely.core.repository.rental.RentalRepository;
+import ru.itmo.sharely.core.repository.system.RuleRepository;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -73,7 +73,7 @@ public class RentalAutomation {
     }
 
     public void expireUnpaid() {
-        entityManager.createNativeQuery("CALL sharely_core.expire_unpaid_bookings()").executeUpdate();
+        entityManager.createNativeQuery("CALL expire_unpaid_bookings()").executeUpdate();
     }
 
     public int markNoShows() {

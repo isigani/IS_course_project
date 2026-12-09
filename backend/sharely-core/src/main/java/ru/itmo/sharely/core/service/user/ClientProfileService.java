@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.user;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.ClientProfileDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.ClientProfile;
+import ru.itmo.sharely.core.dto.user.ClientProfileDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.user.ClientProfile;
 
 @Service
 public class ClientProfileService extends CrudService<ClientProfile, Long, ClientProfileDto.Request, ClientProfileDto.Response> {

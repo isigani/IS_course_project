@@ -27,19 +27,19 @@ class RepairIntegrationTest extends IntegrationTest {
     @AfterEach
     void reset() {
         jdbc.update("""
-                UPDATE sharely_core.repair SET returned_by = 6, returned_at = NOW(), cost = 0, work_done = 'Тест'
+                UPDATE repair SET returned_by = 6, returned_at = NOW(), cost = 0, work_done = 'Тест'
                 WHERE unit_id = ? AND returned_at IS NULL""", UNIT);
         jdbc.update("""
-                UPDATE sharely_core.rental SET status = 'CANCELLED'
+                UPDATE rental SET status = 'CANCELLED'
                 WHERE unit_id = ? AND id > 107 AND status = 'CONFIRMED'""", UNIT);
-        jdbc.update("UPDATE sharely_core.equipment_unit SET status = 'READY' WHERE id = ?", UNIT);
+        jdbc.update("UPDATE equipment_unit SET status = 'READY' WHERE id = ?", UNIT);
     }
 
     @Test
     void technicianSendsUnitToRepairAndReturnsItToFleet() throws Exception {
         LocalDate start = LocalDate.now().plusDays(30);
         long bookingId = jdbc.queryForObject("""
-                INSERT INTO sharely_core.rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
+                INSERT INTO rental (client_id, unit_id, point_id, start_date, end_date, delivery_type,
                                                  rent_amount, deposit_amount, status, pickup_code)
                 VALUES (1, ?, 1, ?, ?, 'PICKUP', 1500, 30000, 'CONFIRMED', '551203') RETURNING id""", Long.class,
                 UNIT, start, start);
@@ -55,7 +55,7 @@ class RepairIntegrationTest extends IntegrationTest {
         send(technician).andExpect(status().isConflict());
         assertThat(unitStatus()).isEqualTo("REPAIR");
         assertThat(jdbc.queryForList("""
-                SELECT DISTINCT (payload ->> 'user_id')::BIGINT FROM sharely_core.outbox_event
+                SELECT DISTINCT (payload ->> 'user_id')::BIGINT FROM outbox_event
                 WHERE event_type = 'REPAIR_BOOKINGS' AND payload ->> 'unit_id' = ?""", Long.class,
                 String.valueOf(UNIT))).containsExactly(MANAGER_ID);
 
@@ -86,6 +86,6 @@ class RepairIntegrationTest extends IntegrationTest {
     }
 
     private String unitStatus() {
-        return jdbc.queryForObject("SELECT status FROM sharely_core.equipment_unit WHERE id = ?", String.class, UNIT);
+        return jdbc.queryForObject("SELECT status FROM equipment_unit WHERE id = ?", String.class, UNIT);
     }
 }

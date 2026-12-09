@@ -6,9 +6,9 @@ import org.springframework.stereotype.Component;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.common.EntityRepository;
 import ru.itmo.sharely.common.security.CurrentUser;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.PickupPoint;
-import ru.itmo.sharely.core.repository.StaffRepository;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
+import ru.itmo.sharely.core.repository.user.StaffRepository;
 
 @Component
 @RequiredArgsConstructor

@@ -10,12 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.common.security.CurrentUser;
-import ru.itmo.sharely.core.dto.DisputeDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.ClientProfile;
-import ru.itmo.sharely.core.entity.DepositDispute;
-import ru.itmo.sharely.core.entity.Rental;
-import ru.itmo.sharely.core.repository.DisputeRepository;
+import ru.itmo.sharely.core.dto.booking.DisputeDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.user.ClientProfile;
+import ru.itmo.sharely.core.entity.booking.DepositDispute;
+import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.repository.booking.DisputeRepository;
 import ru.itmo.sharely.core.service.system.StaffNotices;
 
 import java.math.BigDecimal;

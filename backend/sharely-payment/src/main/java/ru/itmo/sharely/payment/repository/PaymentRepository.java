@@ -21,23 +21,23 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     @Query(value = """
             SELECT cp.user_id
-            FROM sharely_core.rental r
-            JOIN sharely_core.client_profile cp ON cp.id = r.client_id
+            FROM rental r
+            JOIN client_profile cp ON cp.id = r.client_id
             WHERE r.id = :rentalId""", nativeQuery = true)
     Optional<Long> findRentalOwner(@Param("rentalId") long rentalId);
 
     @Query(value = """
             SELECT p.*
-            FROM sharely_payment.payment p
-            JOIN sharely_core.rental r ON r.id = p.rental_id
-            JOIN sharely_core.client_profile cp ON cp.id = r.client_id
+            FROM payment p
+            JOIN rental r ON r.id = p.rental_id
+            JOIN client_profile cp ON cp.id = r.client_id
             WHERE cp.user_id = :userId
             ORDER BY p.created_at DESC, p.id DESC""",
             countQuery = """
             SELECT COUNT(*)
-            FROM sharely_payment.payment p
-            JOIN sharely_core.rental r ON r.id = p.rental_id
-            JOIN sharely_core.client_profile cp ON cp.id = r.client_id
+            FROM payment p
+            JOIN rental r ON r.id = p.rental_id
+            JOIN client_profile cp ON cp.id = r.client_id
             WHERE cp.user_id = :userId""",
             nativeQuery = true)
     Page<Payment> findByOwner(@Param("userId") long userId, Pageable pageable);

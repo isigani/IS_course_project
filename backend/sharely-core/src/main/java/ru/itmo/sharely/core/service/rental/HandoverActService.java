@@ -3,11 +3,11 @@ package ru.itmo.sharely.core.service.rental;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.HandoverActDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.HandoverAct;
-import ru.itmo.sharely.core.entity.PickupPoint;
-import ru.itmo.sharely.core.entity.Rental;
+import ru.itmo.sharely.core.dto.rental.HandoverActDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.rental.HandoverAct;
+import ru.itmo.sharely.core.entity.catalog.PickupPoint;
+import ru.itmo.sharely.core.entity.rental.Rental;
 
 @Service
 public class HandoverActService extends CrudService<HandoverAct, Long, HandoverActDto.Request, HandoverActDto.Response> {

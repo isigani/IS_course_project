@@ -1,5 +1,3 @@
-SET search_path TO sharely_core;
-
 CREATE INDEX rental_unit_period_idx ON rental (unit_id, start_date, end_date);
 
 CREATE INDEX rental_client_start_idx ON rental (client_id, start_date DESC);
@@ -27,14 +25,13 @@ CREATE INDEX act_photo_act_idx ON act_photo (act_id);
 CREATE INDEX outbox_pending_idx ON outbox_event (next_attempt_at)
     WHERE status = 'NEW';
 
-CREATE INDEX payment_rental_idx ON sharely_payment.payment (rental_id);
-CREATE INDEX payment_refund_of_idx ON sharely_payment.payment (refund_of_id)
+CREATE INDEX payment_rental_idx ON payment (rental_id);
+CREATE INDEX payment_refund_of_idx ON payment (refund_of_id)
     WHERE refund_of_id IS NOT NULL;
-CREATE INDEX payment_created_brin ON sharely_payment.payment USING brin (created_at);
+CREATE INDEX payment_created_brin ON payment USING brin (created_at);
 
-CREATE INDEX rating_event_client_idx ON sharely_rating.rating_event (client_id);
-CREATE INDEX rating_event_rental_idx ON sharely_rating.rating_event (rental_id);
+CREATE INDEX rating_event_client_idx ON rating_event (client_id);
+CREATE INDEX rating_event_rental_idx ON rating_event (rental_id);
 
-CREATE INDEX notification_user_idx ON sharely_notify.notification (user_id, created_at DESC);
+CREATE INDEX notification_user_idx ON notification (user_id, created_at DESC);
 
-RESET search_path;

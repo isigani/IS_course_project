@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.rental;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.BuyoutDto;
-import ru.itmo.sharely.core.entity.Buyout;
-import ru.itmo.sharely.core.entity.Rental;
+import ru.itmo.sharely.core.dto.rental.BuyoutDto;
+import ru.itmo.sharely.core.entity.rental.Buyout;
+import ru.itmo.sharely.core.entity.rental.Rental;
 
 @Service
 public class BuyoutService extends CrudService<Buyout, Long, BuyoutDto.Request, BuyoutDto.Response> {

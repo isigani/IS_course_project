@@ -1,6 +1,5 @@
 \set QUIET on
 \pset pager off
-SET search_path TO sharely_core;
 BEGIN;
 
 INSERT INTO app_user (full_name, email, phone, password_hash, role)

@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.http.HttpHeaders;
 import ru.itmo.sharely.common.test.EmbeddedDatabase;
-import ru.itmo.sharely.core.dto.AuthDto;
+import ru.itmo.sharely.core.dto.auth.AuthDto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;

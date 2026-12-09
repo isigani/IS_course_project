@@ -3,10 +3,10 @@ package ru.itmo.sharely.core.service.inspection;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.InspectionDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.Inspection;
-import ru.itmo.sharely.core.entity.Rental;
+import ru.itmo.sharely.core.dto.inspection.InspectionDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.inspection.Inspection;
+import ru.itmo.sharely.core.entity.rental.Rental;
 
 @Service
 public class InspectionService extends CrudService<Inspection, Long, InspectionDto.Request, InspectionDto.Response> {

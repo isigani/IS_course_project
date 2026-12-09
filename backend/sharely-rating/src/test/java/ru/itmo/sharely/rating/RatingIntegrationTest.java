@@ -68,7 +68,7 @@ class RatingIntegrationTest {
 
         assertThat(rating(client)).isEqualTo(53);
         assertThat(jdbc.queryForObject("""
-                SELECT COUNT(*) FROM sharely_rating.rating_event WHERE rental_id = 101 AND event_type = 'ON_TIME'""",
+                SELECT COUNT(*) FROM rating_event WHERE rental_id = 101 AND event_type = 'ON_TIME'""",
                 Long.class)).isEqualTo(1);
     }
 
@@ -82,7 +82,7 @@ class RatingIntegrationTest {
         assertThat(rating(client)).isEqualTo(25);
         assertThat(level(client)).isEqualTo("LIMITED");
         Map<String, Object> event = jdbc.queryForMap("""
-                SELECT delta::int AS delta, rating_after::int AS rating_after FROM sharely_rating.rating_event
+                SELECT delta::int AS delta, rating_after::int AS rating_after FROM rating_event
                 WHERE rental_id = 102 AND event_type = 'OVERDUE'""");
         assertThat(event).containsEntry("delta", -20).containsEntry("rating_after", 25);
     }
@@ -128,7 +128,7 @@ class RatingIntegrationTest {
     @Test
     void clientSeesOwnLevelConditionsAndHistory() throws Exception {
         long user = 8;
-        long client = jdbc.queryForObject("SELECT id FROM sharely_core.client_profile WHERE user_id = ?", Long.class, user);
+        long client = jdbc.queryForObject("SELECT id FROM client_profile WHERE user_id = ?", Long.class, user);
         setRating(client, 70);
         String token = token(user, Roles.CLIENT);
 
@@ -216,21 +216,21 @@ class RatingIntegrationTest {
     }
 
     private long clientOfRental(long rentalId) {
-        return jdbc.queryForObject("SELECT client_id FROM sharely_core.rental WHERE id = ?", Long.class, rentalId);
+        return jdbc.queryForObject("SELECT client_id FROM rental WHERE id = ?", Long.class, rentalId);
     }
 
     private void setRating(long clientId, int rating) {
-        jdbc.update("UPDATE sharely_core.client_profile SET rating = ? WHERE id = ?", rating, clientId);
+        jdbc.update("UPDATE client_profile SET rating = ? WHERE id = ?", rating, clientId);
     }
 
     private int rating(long clientId) {
-        return jdbc.queryForObject("SELECT rating FROM sharely_core.client_profile WHERE id = ?", Integer.class, clientId);
+        return jdbc.queryForObject("SELECT rating FROM client_profile WHERE id = ?", Integer.class, clientId);
     }
 
     private String level(long clientId) {
         return jdbc.queryForObject("""
-                SELECT tl.code FROM sharely_core.client_profile cp
-                JOIN sharely_core.trust_level tl ON tl.id = cp.trust_level_id WHERE cp.id = ?""",
+                SELECT tl.code FROM client_profile cp
+                JOIN trust_level tl ON tl.id = cp.trust_level_id WHERE cp.id = ?""",
                 String.class, clientId);
     }
 }

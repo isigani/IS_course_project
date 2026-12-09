@@ -3,9 +3,9 @@ package ru.itmo.sharely.core.service.system;
 import org.springframework.stereotype.Service;
 import ru.itmo.sharely.common.CrudService;
 import ru.itmo.sharely.common.EntityRepository;
-import ru.itmo.sharely.core.dto.SettingDto;
-import ru.itmo.sharely.core.entity.AppUser;
-import ru.itmo.sharely.core.entity.Setting;
+import ru.itmo.sharely.core.dto.system.SettingDto;
+import ru.itmo.sharely.core.entity.user.AppUser;
+import ru.itmo.sharely.core.entity.system.Setting;
 
 @Service
 public class SettingService extends CrudService<Setting, Long, SettingDto.Request, SettingDto.Response> {

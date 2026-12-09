@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import ru.itmo.sharely.core.entity.OutboxEvent;
+import ru.itmo.sharely.core.entity.system.OutboxEvent;
 import ru.itmo.sharely.core.service.auth.TokenService;
 
 import java.time.Instant;

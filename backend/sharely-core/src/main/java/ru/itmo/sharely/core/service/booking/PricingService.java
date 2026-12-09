@@ -2,10 +2,10 @@ package ru.itmo.sharely.core.service.booking;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import ru.itmo.sharely.core.entity.EquipmentModel;
-import ru.itmo.sharely.core.entity.Rental;
-import ru.itmo.sharely.core.entity.TrustLevel;
-import ru.itmo.sharely.core.repository.RuleRepository;
+import ru.itmo.sharely.core.entity.catalog.EquipmentModel;
+import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.entity.user.TrustLevel;
+import ru.itmo.sharely.core.repository.system.RuleRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

@@ -5,10 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.common.ApiException;
-import ru.itmo.sharely.core.dto.BookingDto;
-import ru.itmo.sharely.core.entity.Rental;
-import ru.itmo.sharely.core.repository.RentalChangesRepository;
-import ru.itmo.sharely.core.repository.StaffRepository;
+import ru.itmo.sharely.core.dto.booking.BookingDto;
+import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.repository.booking.RentalChangesRepository;
+import ru.itmo.sharely.core.repository.user.StaffRepository;
 
 import java.util.List;
 import java.util.Map;
