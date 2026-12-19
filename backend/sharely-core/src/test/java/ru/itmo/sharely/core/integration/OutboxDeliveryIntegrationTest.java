@@ -92,6 +92,17 @@ class OutboxDeliveryIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void authErrorIsTreatedAsMisconfigurationAndRetriedLater() {
+        SERVICE.respond(401, 0);
+        long id = newEvent("RATING");
+        dispatcher.dispatch();
+
+        Map<String, Object> row = status(id);
+        assertThat(row).containsEntry("status", "NEW").containsEntry("attempts", 1);
+        assertThat(((Timestamp) row.get("next_attempt_at")).toInstant()).isAfter(Instant.now());
+    }
+
+    @Test
     void alreadyProcessedEventCountsAsDelivered() {
         SERVICE.respond(409, 0);
         long id = newEvent("PAYMENT");

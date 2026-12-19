@@ -16,7 +16,7 @@ public class PaymentSecurityRules implements SecurityRules {
                 .requestMatchers(HttpMethod.POST, "/api/payments/stripe/webhook").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/payments/gateway").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/payments/my").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/payments/*/checkout", "/api/payments/*/sync",
+                .requestMatchers(HttpMethod.POST, "/api/payments/*/checkout", "/api/payments/*/checkout-session", "/api/payments/*/sync",
                         "/api/payments/*/test-confirm").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/payments/*/refund").hasAnyRole(Roles.MANAGEMENT)
                 .requestMatchers(HttpMethod.GET, "/api/payments/**").hasAnyRole(Roles.STAFF);

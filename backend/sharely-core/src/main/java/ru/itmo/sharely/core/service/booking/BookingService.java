@@ -107,6 +107,7 @@ public class BookingService {
             case AWAITING_PAYMENT -> {
                 rental.setStatus(Rental.Status.CANCELLED);
                 rental.getClient().setBookingBlockedUntil(now.plusMinutes(rules.integer(PricingService.PAUSE_MINUTES)));
+                events.clientSync(rental);
             }
             case CONFIRMED -> {
                 late = pricing.lateCancel(rental, now);

@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import ru.itmo.sharely.common.security.JwtConfig;
+import ru.itmo.sharely.common.security.Roles;
 import ru.itmo.sharely.core.repository.user.AppUserRepository;
 
 @Component
@@ -21,6 +22,10 @@ public class UserStateTokenValidator implements OAuth2TokenValidator<Jwt> {
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
+
+        if (Roles.SERVICE.equals(jwt.getClaimAsString(JwtConfig.ROLE_CLAIM))) {
+            return OAuth2TokenValidatorResult.success();
+        }
         long id;
         try {
             id = Long.parseLong(jwt.getSubject());

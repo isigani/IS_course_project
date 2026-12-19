@@ -1,50 +1,91 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import DateSelect from '../components/DateSelect';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
+import { api } from '../api';
 
 export default function ProfileVerifyPage() {
+  const [mine, setMine] = useState(null);
+  const [form, setForm] = useState({ series: '', number: '', issueDate: '', birthDate: '' });
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { api.passport().then(setMine).catch(() => {}); }, []);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value.trim() });
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setOk('');
+    try {
+      const res = await api.savePassport(form);
+      setMine(res);
+      setOk('Паспорт сохранен и отправлен на проверку');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <Header active="profile" />
-      <div className="wrap pt32">
-        <h1>Профиль</h1>
-        <div className="row g48 mt32">
-          <div className="side col g4" style={{ width: '282px' }}>
-            <Link to="/profile">Личные данные</Link>
-            <Link to="/profile-verify" className="on">Подтверждение личности</Link>
-            <Link to="/trust">Уровень доверия</Link>
-            <Link to="/payments">Платежи и залоги</Link>
-            <Link to="/notifications">Уведомления</Link>
-            <div className="hr mt16" />
-            <a href="#" style={{ marginTop: '8px' }}>Выйти</a>
-          </div>
-          <div className="f1">
-            <h2>Подтверждение личности</h2>
-            <div className="box pad24 mt24 row g16 ac">
-              <div className="ava" style={{ background: '#111111', color: '#FFFFFF' }}>✓</div>
+      <div className="wrap pt32 row g48">
+        <form style={{ width: '588px' }} onSubmit={submit}>
+          <Link className="s mute" to="/profile">‹ Профиль</Link>
+          <h1 className="mt16">Подтверждение личности</h1>
+          <p className="mute mt8">С подтвержденным паспортом залог меньше, а срок аренды дольше.</p>
+          {mine?.passport && (
+            <div className="fill pad16 mt24 s">
+              Сейчас: <b>{mine.passport}</b> · {mine.verification === 'VERIFIED' ? 'подтвержден' : mine.verification === 'PENDING' ? 'на проверке' : 'не подтвержден'}
+              {mine.note && <div className="mute mt4">{mine.note}</div>}
+            </div>
+          )}
+          <div className="col g16 mt32">
+            <div className="row g16">
               <div className="f1">
-                <div className="b">Личность подтверждена</div>
-                <div className="s mute">9 сентября 2026 в пункте «Петроградская»</div>
+                <div className="lbl">Серия</div>
+                <input className="inp" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric"
+                  value={form.series} onChange={set('series')} placeholder="4012" />
               </div>
-              <span className="badge f">подтверждена</span>
-            </div>
-            <div className="box pad24 mt16 col g12">
-              <div className="kv">
-                <span>ФИО</span>
-                <span className="num">Румянцева Виктория Г.</span>
-              </div>
-              <div className="kv">
-                <span>Дата рождения</span>
-                <span className="num">••.••.20••</span>
-              </div>
-              <div className="kv">
-                <span>Паспорт</span>
-                <span className="num">•••• ••••45</span>
+              <div className="f1">
+                <div className="lbl">Номер</div>
+                <input className="inp" required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
+                  value={form.number} onChange={set('number')} placeholder="123456" />
               </div>
             </div>
-            <div className="fill pad24 mt24 s">
-              Подтверждение дает уровень доверия «Подтвержденный»: залог −30%, все категории и доставка. Данные хранятся в зашифрованном виде и не передаются третьим лицам.
+            <div>
+              <div className="lbl">Дата выдачи</div>
+              <DateSelect
+                required
+                minYear={1991}
+                maxYear={new Date().getFullYear()}
+                value={form.issueDate}
+                onChange={(v) => setForm({ ...form, issueDate: v })}
+              />
             </div>
+            <div>
+              <div className="lbl">Дата рождения</div>
+              <DateSelect
+                required
+                value={form.birthDate}
+                onChange={(v) => setForm({ ...form, birthDate: v })}
+              />
+            </div>
+            {error && <div className="err">{error}</div>}
+            {ok && <div className="ok">{ok}</div>}
+          </div>
+          <button className="btn p w" type="submit" disabled={busy} style={{ marginTop: '24px' }}>Сохранить</button>
+        </form>
+        <div className="fill pad32 f1" style={{ alignSelf: 'flex-start' }}>
+          <h3>Как мы храним паспорт</h3>
+          <div className="s mute mt8">
+            Данные шифруются. Сотрудник пункта видит их только при выдаче вещи, и каждый просмотр записывается в журнал.
           </div>
         </div>
       </div>

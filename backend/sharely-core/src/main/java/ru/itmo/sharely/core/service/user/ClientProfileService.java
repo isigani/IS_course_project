@@ -6,12 +6,16 @@ import ru.itmo.sharely.common.EntityRepository;
 import ru.itmo.sharely.core.dto.user.ClientProfileDto;
 import ru.itmo.sharely.core.entity.user.AppUser;
 import ru.itmo.sharely.core.entity.user.ClientProfile;
+import ru.itmo.sharely.core.service.system.OutboxPublisher;
 
 @Service
 public class ClientProfileService extends CrudService<ClientProfile, Long, ClientProfileDto.Request, ClientProfileDto.Response> {
 
-    public ClientProfileService(EntityRepository repository) {
+    private final OutboxPublisher outbox;
+
+    public ClientProfileService(EntityRepository repository, OutboxPublisher outbox) {
         super(repository, ClientProfile.class, ClientProfile::new, ClientProfileDto.Response::from);
+        this.outbox = outbox;
     }
 
     @Override
@@ -25,5 +29,9 @@ public class ClientProfileService extends CrudService<ClientProfile, Long, Clien
         setIfPresent(request.debt(), clientProfile::setDebt);
         clientProfile.setBookingBlockedUntil(request.bookingBlockedUntil());
         clientProfile.setPdConsentAt(request.pdConsentAt());
+        if (clientProfile.getId() != null) {
+
+            outbox.clientSync(clientProfile);
+        }
     }
 }

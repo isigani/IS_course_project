@@ -17,4 +17,14 @@ public interface PaymentGateway {
     GatewayPayment refund(Payment refund, String paymentId);
 
     Optional<String> paymentFromWebhook(String payload, String signature);
+
+    default CheckoutSession checkoutSession(Payment payment, String successUrl, String cancelUrl) {
+        throw new PaymentGatewayException("Страница оплаты Stripe доступна только с ключами Stripe (режим stripe-test)");
+    }
+
+    default void cancel(String paymentId) {
+    }
+
+    record CheckoutSession(String sessionId, String url, Payment.Status status) {
+    }
 }

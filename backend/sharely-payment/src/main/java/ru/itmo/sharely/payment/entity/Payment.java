@@ -60,7 +60,7 @@ public class Payment {
     private OffsetDateTime createdAt;
 
     public enum Type {
-        RENT, EXTENSION, BUYOUT, REFUND
+        RENT, EXTENSION, BUYOUT, REFUND, DEBT
     }
 
     public enum Status {

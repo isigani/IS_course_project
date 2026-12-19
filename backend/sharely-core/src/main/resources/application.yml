@@ -21,16 +21,23 @@ springdoc:
     urls-primary-name: sharely-core (19080)
 
 sharely:
+  events:
+    receiver-enabled: true
+    grpc-port: ${GRPC_PORT:0}
   passport:
     key: ${PASSPORT_KEY:}
   integration:
+    transport: ${INTEGRATION_TRANSPORT:http}
     payment-url: ${PAYMENT_URL:http://localhost:19081}
     rating-url: ${RATING_URL:http://localhost:19082}
     notify-url: ${NOTIFY_URL:http://localhost:19083}
+    payment-grpc: ${PAYMENT_GRPC:localhost:19091}
+    rating-grpc: ${RATING_GRPC:localhost:19092}
+    notify-grpc: ${NOTIFY_GRPC:localhost:19093}
     outbox:
       poll-interval: 5s
       batch-size: 50
-      max-attempts: 10
+      max-attempts: 50
       base-backoff: 10s
       max-backoff: 30m
 

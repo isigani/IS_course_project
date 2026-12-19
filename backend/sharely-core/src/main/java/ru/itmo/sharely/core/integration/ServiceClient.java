@@ -1,11 +1,15 @@
 package ru.itmo.sharely.core.integration;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiter;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -14,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import ru.itmo.sharely.common.events.GrpcEventClient;
 import ru.itmo.sharely.core.entity.system.OutboxEvent;
 import ru.itmo.sharely.core.service.auth.TokenService;
 
@@ -38,6 +43,8 @@ public class ServiceClient {
     private final RetryRegistry retries;
     private final TimeLimiterRegistry timeLimiters;
     private final RestClient restClient;
+    private final GrpcEventClient grpcClient;
+    private final ObjectMapper objectMapper;
     private final ExecutorService executor;
     private final AtomicReference<ServiceToken> serviceToken = new AtomicReference<>();
 
@@ -48,7 +55,7 @@ public class ServiceClient {
         Retry retry = retries.retry(name);
 
         Callable<Void> limited = TimeLimiter.decorateFutureSupplier(timeLimiter,
-                () -> CompletableFuture.runAsync(() -> post(event), executor));
+                () -> CompletableFuture.runAsync(() -> send(event), executor));
         Callable<Void> protectedCall = Retry.decorateCallable(retry,
                 CircuitBreaker.decorateCallable(circuitBreaker, limited));
         try {
@@ -66,6 +73,39 @@ public class ServiceClient {
         return target.name().toLowerCase(Locale.ROOT);
     }
 
+    private void send(OutboxEvent event) {
+        if (properties.useGrpc()) {
+            sendGrpc(event);
+        } else {
+            post(event);
+        }
+    }
+
+    private void sendGrpc(OutboxEvent event) {
+        try {
+            String payloadJson = objectMapper.writeValueAsString(event.getPayload());
+            grpcClient.deliver(
+                    properties.grpcTarget(event.getTarget()),
+                    event.getId(),
+                    event.getEventType(),
+                    payloadJson,
+                    "outbox-" + event.getId(),
+                    serviceToken()
+            );
+        } catch (JsonProcessingException e) {
+            throw new EventRejectedException("Не удалось сериализовать событие", e);
+        } catch (StatusRuntimeException e) {
+            Status.Code code = e.getStatus().getCode();
+            if (code == Status.Code.ALREADY_EXISTS) {
+                return;
+            }
+            if (code == Status.Code.INVALID_ARGUMENT) {
+                throw new EventRejectedException("Сервис отклонил событие по gRPC: " + e.getStatus().getDescription(), e);
+            }
+            throw new ServiceUnavailableException("gRPC ошибка " + code + ": " + e.getStatus().getDescription(), e);
+        }
+    }
+
     private void post(OutboxEvent event) {
         try {
             restClient.post()
@@ -80,7 +120,8 @@ public class ServiceClient {
             if (e.getStatusCode().isSameCodeAs(HttpStatus.CONFLICT)) {
                 return;
             }
-            if (e.getStatusCode().is4xxClientError()) {
+            if (e.getStatusCode().isSameCodeAs(HttpStatus.BAD_REQUEST)
+                    || e.getStatusCode().isSameCodeAs(HttpStatus.UNPROCESSABLE_ENTITY)) {
                 throw new EventRejectedException("Сервис отклонил событие: " + e.getStatusCode().value(), e);
             }
             throw new ServiceUnavailableException("Сервис вернул ошибку " + e.getStatusCode().value(), e);

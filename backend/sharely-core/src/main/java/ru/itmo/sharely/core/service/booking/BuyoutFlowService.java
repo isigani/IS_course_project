@@ -74,12 +74,26 @@ public class BuyoutFlowService {
         Buyout buyout = buyoutOf(rental)
                 .filter(b -> b.getStatus() == Buyout.Status.PENDING)
                 .orElseThrow(() -> ApiException.conflict("Нет выкупа, ожидающего оплаты"));
-        if (changes.buyoutPaymentInProgress(rentalId)) {
-            throw ApiException.conflict("Оплата выкупа уже начата, отменить его нельзя");
+        cancelUnpaid(buyout, "Выкуп отменен клиентом");
+        return dto(buyout);
+    }
+
+    public void cancelPendingForReturn(Rental rental) {
+        buyoutOf(rental)
+                .filter(b -> b.getStatus() == Buyout.Status.PENDING)
+                .ifPresent(buyout -> cancelUnpaid(buyout, "Неоплаченный выкуп отменен при возврате вещи"));
+    }
+
+    private void cancelUnpaid(Buyout buyout, String message) {
+        Rental rental = buyout.getRental();
+        if (changes.buyoutPaid(rental.getId())) {
+            throw ApiException.conflict("Выкуп уже оплачен, вещь переходит клиенту — отменить его нельзя");
         }
         buyout.setStatus(Buyout.Status.CANCELLED);
-        log(buyout, "Выкуп отменен клиентом");
-        return dto(buyout);
+        if (changes.buyoutPaymentInProgress(rental.getId())) {
+            events.cancelPayment(rental, RentalEvents.BUYOUT);
+        }
+        log(buyout, message);
     }
 
     public boolean completePaid(long buyoutId) {
@@ -110,6 +124,7 @@ public class BuyoutFlowService {
         BigDecimal toRefund = toRefund(buyout);
         events.refund(rental, toRefund);
         events.rating(rental, "BUYOUT");
+        events.rentalClosed(rental);
         events.notifyClient(rental, "BUYOUT_COMPLETED", "Выкуп оформлен",
                 "Оборудование по аренде №" + rental.getId() + " теперь ваше"
                         + (toRefund.signum() > 0 ? ", " + toRefund + " ₽ вернутся на карту" : ""));

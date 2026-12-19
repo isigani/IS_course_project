@@ -1,8 +1,19 @@
+import { useState } from 'react';
+
 function size(value) {
   return typeof value === 'number' ? value + 'px' : value;
 }
 
-export default function Photo({ width, height, label = '' }) {
+export default function Photo({ width, height, label = '', src }) {
+  const [failed, setFailed] = useState(false);
+
+  if (src && !failed) {
+    return (
+      <div className="ph" style={{ width: size(width), height: size(height) }}>
+        <img src={src} alt={label} loading="lazy" onError={() => setFailed(true)} />
+      </div>
+    );
+  }
   return (
     <div className="ph" style={{ width: size(width), height: size(height) }}>
       <svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">

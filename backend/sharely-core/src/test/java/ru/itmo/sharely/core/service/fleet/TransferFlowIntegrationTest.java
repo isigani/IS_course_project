@@ -123,7 +123,7 @@ class TransferFlowIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.reason").value("MANUAL"))
                 .andExpect(jsonPath("$.fromPointId").value(1))
                 .andExpect(jsonPath("$.createdById").value(2))).get("id").asLong();
-        perform(post("/api/operations/transfers"), manager, request).andExpect(status().isConflict());
+        perform(post("/api/operations/transfers"), manager, request).andExpect(status().isUnprocessableEntity());
         assertThat(unit(23)).isEqualTo("TRANSFER_RESERVED/1");
         assertThat(notified("TRANSFER_CREATED", "transfer_id", transferId)).containsExactly(3L, 5L);
 

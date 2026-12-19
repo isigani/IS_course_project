@@ -45,6 +45,12 @@ public class CheckoutController {
         return checkout.checkout(id);
     }
 
+    @PostMapping("/{id}/checkout-session")
+    public CheckoutDto.Session checkoutSession(@PathVariable long id,
+                                               @Valid @RequestBody CheckoutDto.SessionRequest request) {
+        return checkout.checkoutSession(id, request.successUrl(), request.cancelUrl());
+    }
+
     @PostMapping("/{id}/sync")
     public PaymentDto.Response sync(@PathVariable long id) {
         return checkout.sync(id);

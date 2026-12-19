@@ -14,6 +14,7 @@ import ru.itmo.sharely.core.dto.auth.AuthDto;
 import ru.itmo.sharely.core.entity.user.AppUser;
 import ru.itmo.sharely.core.entity.user.ClientProfile;
 import ru.itmo.sharely.core.repository.user.AppUserRepository;
+import ru.itmo.sharely.core.service.system.OutboxPublisher;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -31,6 +32,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final LoginAttemptService loginAttempts;
     private final EmailVerificationService emailVerification;
+    private final OutboxPublisher outbox;
 
     private volatile String dummyHash;
 
@@ -57,6 +59,7 @@ public class AuthService {
         profile.setBirthDate(request.birthDate());
         profile.setPdConsentAt(OffsetDateTime.now());
         repository.save(profile);
+        outbox.clientSync(profile);
 
         emailVerification.sendCode(user);
         log.atInfo().addKeyValue("userId", user.getId()).log("Клиент зарегистрирован");

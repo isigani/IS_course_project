@@ -1,0 +1,401 @@
+global:
+  createDefaultServiceAccount: false
+
+defaultPodOptionsStrategy: merge
+
+defaultPodOptions:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+
+controllers:
+  helios-tunnel:
+    forceRename: helios-tunnel
+    containers:
+      autossh:
+        image:
+          repository: alpine
+          tag: from-kustomization
+          pullPolicy: IfNotPresent
+        ports:
+          - name: core
+            containerPort: 19080
+          - name: core-grpc
+            containerPort: 19090
+        env:
+          HELIOS_USER: s472395
+          HELIOS_HOST: se.ifmo.ru
+          HELIOS_PORT: "2222"
+        command:
+          - /bin/sh
+          - -c
+        args:
+          - |
+            apk add --no-cache openssh-client autossh >/dev/null
+            mkdir -p ~/.ssh
+            raw=$(tr -d '\r' < /keys/id_ed25519 | sed 's/\\n/\n/g')
+            body=$(printf '%s' "$raw" | sed 's/-----BEGIN OPENSSH PRIVATE KEY-----//; s/-----END OPENSSH PRIVATE KEY-----//' | tr -d ' \t\n')
+            {
+              echo "-----BEGIN OPENSSH PRIVATE KEY-----"
+              printf '%s\n' "$body" | fold -w 70
+              echo "-----END OPENSSH PRIVATE KEY-----"
+            } > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+            tr -d '\r' < /keys/known_hosts | sed 's/\\n/\n/g' > ~/.ssh/known_hosts
+            printf '\n' >> ~/.ssh/known_hosts
+            exec autossh -M 0 -N \
+              -o StrictHostKeyChecking=accept-new \
+              -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes \
+              -p "$HELIOS_PORT" \
+              -L 0.0.0.0:19080:localhost:19080 \
+              -L 0.0.0.0:19090:localhost:19090 \
+              -R 19081:payment:19081 \
+              -R 19082:rating:19082 \
+              -R 19083:notify:19083 \
+              -R 19091:payment:19091 \
+              -R 19092:rating:19092 \
+              -R 19093:notify:19093 \
+              "$HELIOS_USER@$HELIOS_HOST"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+
+  payment:
+    forceRename: payment
+    strategy: RollingUpdate
+    pod:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+    containers:
+      payment:
+        image:
+          repository: registry.dc.lysmux.dev/apps/sharely-payment
+          tag: from-kustomization
+          pullPolicy: IfNotPresent
+        ports:
+          - name: http
+            containerPort: 19081
+          - name: grpc
+            containerPort: 19091
+        env:
+          PORT: "19081"
+          GRPC_PORT: "19091"
+          DB_URL: jdbc:postgresql://postgres.dc.lysmux.dev:5432/sharely_payment?sslmode=require&prepareThreshold=0
+          DB_USER: sharely_payment
+          DB_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: POSTGRES_PASSWORD
+          JWT_SECRET:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: JWT_SECRET
+          CORS_ORIGINS: https://sharely.k3s.dc.lysmux.dev
+          SHARELY_EVENTS_CORE_URL: http://core-tunnel:19080
+          SHARELY_EVENTS_CORE_GRPC: core-tunnel:19090
+        probes:
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 19081
+              initialDelaySeconds: 20
+              periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
+  rating:
+    forceRename: rating
+    strategy: RollingUpdate
+    pod:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+    containers:
+      rating:
+        image:
+          repository: registry.dc.lysmux.dev/apps/sharely-rating
+          tag: from-kustomization
+          pullPolicy: IfNotPresent
+        ports:
+          - name: http
+            containerPort: 19082
+          - name: grpc
+            containerPort: 19092
+        env:
+          PORT: "19082"
+          GRPC_PORT: "19092"
+          DB_URL: jdbc:postgresql://postgres.dc.lysmux.dev:5432/sharely_rating?sslmode=require&prepareThreshold=0
+          DB_USER: sharely_rating
+          DB_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: POSTGRES_PASSWORD
+          JWT_SECRET:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: JWT_SECRET
+          CORS_ORIGINS: https://sharely.k3s.dc.lysmux.dev
+          SHARELY_EVENTS_CORE_URL: http://core-tunnel:19080
+          SHARELY_EVENTS_CORE_GRPC: core-tunnel:19090
+        probes:
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 19082
+              initialDelaySeconds: 20
+              periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
+  notify:
+    forceRename: notify
+    strategy: RollingUpdate
+    pod:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+    containers:
+      notify:
+        image:
+          repository: registry.dc.lysmux.dev/apps/sharely-notify
+          tag: from-kustomization
+          pullPolicy: IfNotPresent
+        ports:
+          - name: http
+            containerPort: 19083
+          - name: grpc
+            containerPort: 19093
+        env:
+          PORT: "19083"
+          GRPC_PORT: "19093"
+          DB_URL: jdbc:postgresql://postgres.dc.lysmux.dev:5432/sharely_notify?sslmode=require&prepareThreshold=0
+          DB_USER: sharely_notify
+          DB_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: POSTGRES_PASSWORD
+          JWT_SECRET:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: JWT_SECRET
+          CORS_ORIGINS: https://sharely.k3s.dc.lysmux.dev
+          SPRING_MAIL_HOST: smtp.gmail.com
+          SPRING_MAIL_PORT: "587"
+          SPRING_MAIL_USERNAME: vladimirugol66@gmail.com
+          SPRING_MAIL_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: sharely-secrets
+                key: MAIL_PASSWORD
+          SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+          SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
+          SHARELY_MAIL_FROM: vladimirugol66@gmail.com
+        probes:
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 19083
+              initialDelaySeconds: 20
+              periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 384Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
+  frontend:
+    forceRename: frontend
+    strategy: RollingUpdate
+    pod:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+    containers:
+      frontend:
+        image:
+          repository: registry.dc.lysmux.dev/apps/sharely-frontend
+          tag: from-kustomization
+          pullPolicy: IfNotPresent
+        ports:
+          - name: http
+            containerPort: 8080
+        env:
+          CORE_UPSTREAM: http://core-tunnel:19080
+          PAYMENT_UPSTREAM: http://payment:19081
+          RATING_UPSTREAM: http://rating:19082
+          NOTIFY_UPSTREAM: http://notify:19083
+        probes:
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8080
+              periodSeconds: 10
+              failureThreshold: 3
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8080
+              periodSeconds: 20
+              failureThreshold: 6
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
+persistence:
+  helios-keys:
+    type: secret
+    name: helios-ssh
+    advancedMounts:
+      helios-tunnel:
+        autossh:
+          - path: /keys
+            readOnly: true
+  tmp:
+    type: emptyDir
+    advancedMounts:
+      payment:
+        payment:
+          - path: /tmp
+      rating:
+        rating:
+          - path: /tmp
+      notify:
+        notify:
+          - path: /tmp
+      frontend:
+        frontend:
+          - path: /tmp
+  nginx-conf:
+    type: emptyDir
+    advancedMounts:
+      frontend:
+        frontend:
+          - path: /etc/nginx/conf.d
+
+service:
+  core-tunnel:
+    forceRename: core-tunnel
+    controller: helios-tunnel
+    ports:
+      core:
+        port: 19080
+        targetPort: 19080
+      grpc:
+        port: 19090
+        targetPort: 19090
+  payment:
+    forceRename: payment
+    controller: payment
+    ports:
+      http:
+        port: 19081
+        targetPort: 19081
+      grpc:
+        port: 19091
+        targetPort: 19091
+  rating:
+    forceRename: rating
+    controller: rating
+    ports:
+      http:
+        port: 19082
+        targetPort: 19082
+      grpc:
+        port: 19092
+        targetPort: 19092
+  notify:
+    forceRename: notify
+    controller: notify
+    ports:
+      http:
+        port: 19083
+        targetPort: 19083
+      grpc:
+        port: 19093
+        targetPort: 19093
+  frontend:
+    forceRename: frontend
+    controller: frontend
+    ports:
+      http:
+        port: 80
+        targetPort: 8080
+
+route:
+  main:
+    hostnames:
+      - sharely.k3s.dc.lysmux.dev
+    parentRefs:
+      - name: public
+        namespace: kgateway
+        sectionName: https
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - identifier: frontend
+            port: 80

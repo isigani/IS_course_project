@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 public class EmulatedPaymentGateway implements PaymentGateway {
 
@@ -20,6 +21,16 @@ public class EmulatedPaymentGateway implements PaymentGateway {
 
     private final Map<String, String> idsByKey = new ConcurrentHashMap<>();
     private final Map<String, GatewayPayment> payments = new ConcurrentHashMap<>();
+
+    private final Function<String, Optional<GatewayPayment>> restore;
+
+    public EmulatedPaymentGateway() {
+        this(id -> Optional.empty());
+    }
+
+    public EmulatedPaymentGateway(Function<String, Optional<GatewayPayment>> restore) {
+        this.restore = restore;
+    }
 
     @Override
     public String mode() {
@@ -39,6 +50,11 @@ public class EmulatedPaymentGateway implements PaymentGateway {
     @Override
     public GatewayPayment retrieve(String paymentId) {
         GatewayPayment payment = payments.get(paymentId);
+        if (payment == null && paymentId != null && paymentId.startsWith("pi_emul_")) {
+            payment = restore.apply(paymentId)
+                    .map(saved -> payments.computeIfAbsent(paymentId, id -> saved))
+                    .orElse(null);
+        }
         if (payment == null) {
             throw new PaymentGatewayException("Платеж не найден в эмуляторе: " + paymentId);
         }

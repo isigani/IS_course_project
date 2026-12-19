@@ -52,17 +52,34 @@ public class ExtensionService {
 
     public boolean applyPaid(RentalChangesRepository.PaidExtension paid) {
         Rental rental = rentals.getLocked(paid.rentalId());
-        boolean extendable = rental.getStatus() == Rental.Status.ACTIVE
-                && !rental.getEndDate().isBefore(LocalDate.now())
-                && !changes.unitBusy(rental.getUnit().getId(), rental.getId(), rental.getStartDate(), paid.endDate());
-        if (extendable) {
+        String reason;
+        if (paid.expired()) {
+            reason = "оплата пришла после того, как истекло время на оплату продления";
+        } else if (!paid.endDate().isAfter(rental.getEndDate())) {
+            reason = "аренда уже продлена до " + rental.getEndDate() + " другим запросом";
+        } else if (rental.getStatus() != Rental.Status.ACTIVE || rental.getEndDate().isBefore(LocalDate.now())) {
+            reason = "аренда уже не активна";
+        } else if (changes.unitBusy(rental.getUnit().getId(), rental.getId(), rental.getStartDate(), paid.endDate())) {
+            reason = "эти даты уже заняты";
+        } else {
             apply(rental, paid.endDate(), paid.amount());
+            changes.extensionResult(paid.eventId(), rental.getId(), "APPLIED");
             return true;
         }
-        events.refund(rental, paid.amount(), RentalEvents.EXTENSION, Map.of("extension_event", paid.eventId()));
+        changes.extensionResult(paid.eventId(), rental.getId(), "REFUNDED");
+
+        events.refund(rental, paid.amount(), RentalEvents.EXTENSION,
+                Map.of("extension_event", paid.eventId(), "of_key", "outbox-" + paid.eventId()));
         events.notifyClient(rental, "EXTENSION_REFUNDED", "Продление не выполнено",
-                "Аренду №" + rental.getId() + " не удалось продлить, " + paid.amount() + " ₽ вернутся на карту");
+                "Аренду №" + rental.getId() + " не удалось продлить: " + reason + ". "
+                        + paid.amount() + " ₽ вернутся на карту");
         return false;
+    }
+
+    public void expireUnpaid(RentalChangesRepository.ExpiredExtension expired) {
+        Rental rental = rentals.getLocked(expired.rentalId());
+        changes.extensionResult(expired.eventId(), rental.getId(), "EXPIRED");
+        events.cancelPayment(rental, RentalEvents.EXTENSION, "outbox-" + expired.eventId());
     }
 
     private void apply(Rental rental, LocalDate newEndDate, BigDecimal amount) {

@@ -40,7 +40,7 @@ class RatingIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        EmbeddedDatabase.register(registry);
+        EmbeddedDatabase.registerService(registry, "rating");
     }
 
     @Autowired
@@ -128,7 +128,7 @@ class RatingIntegrationTest {
     @Test
     void clientSeesOwnLevelConditionsAndHistory() throws Exception {
         long user = 8;
-        long client = jdbc.queryForObject("SELECT id FROM client_profile WHERE user_id = ?", Long.class, user);
+        long client = jdbc.queryForObject("SELECT client_id FROM client_rating WHERE user_id = ?", Long.class, user);
         setRating(client, 70);
         String token = token(user, Roles.CLIENT);
 
@@ -216,21 +216,22 @@ class RatingIntegrationTest {
     }
 
     private long clientOfRental(long rentalId) {
-        return jdbc.queryForObject("SELECT client_id FROM rental WHERE id = ?", Long.class, rentalId);
+        return jdbc.queryForObject("SELECT client_id FROM rental_client WHERE rental_id = ?", Long.class, rentalId);
     }
 
     private void setRating(long clientId, int rating) {
-        jdbc.update("UPDATE client_profile SET rating = ? WHERE id = ?", rating, clientId);
+        jdbc.update("UPDATE client_rating SET rating = ? WHERE client_id = ?", rating, clientId);
     }
 
     private int rating(long clientId) {
-        return jdbc.queryForObject("SELECT rating FROM client_profile WHERE id = ?", Integer.class, clientId);
+        return jdbc.queryForObject("SELECT rating FROM client_rating WHERE client_id = ?", Integer.class, clientId);
     }
 
     private String level(long clientId) {
         return jdbc.queryForObject("""
-                SELECT tl.code FROM client_profile cp
-                JOIN trust_level tl ON tl.id = cp.trust_level_id WHERE cp.id = ?""",
+                SELECT tl.code FROM client_rating cr
+                JOIN trust_level tl ON cr.rating BETWEEN tl.min_rating AND tl.max_rating
+                WHERE cr.client_id = ?""",
                 String.class, clientId);
     }
 }

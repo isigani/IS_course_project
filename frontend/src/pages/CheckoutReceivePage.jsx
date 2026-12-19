@@ -1,31 +1,104 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
+import { ErrorBox, Loading } from '../components/ModelCard';
 import Photo from '../components/Photo';
+import { api, date, plural, rub } from '../api';
 
-export default function CheckoutReceivePage() {
+const SPB_ADDRESSES = [
+  'Санкт-Петербург, Невский пр., 100',
+  'Санкт-Петербург, ул. Бухарестская, 74',
+  'Санкт-Петербург, Московский пр., 189',
+  'Санкт-Петербург, Большой пр. П.С., 58',
+  'Санкт-Петербург, Комендантский пр., 12',
+  'Санкт-Петербург, пр. Просвещения, 45',
+  'Санкт-Петербург, ул. Савушкина, 126',
+  'Санкт-Петербург, Ленинский пр., 128',
+];
+
+export default function CheckoutReceivePage({ initialDelivery = 'PICKUP' }) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const modelId = Number(params.get('model'));
+  const pointId = Number(params.get('point'));
+  const startDate = params.get('start');
+  const endDate = params.get('end');
+
+  const [model, setModel] = useState(null);
+  const [delivery, setDelivery] = useState(initialDelivery);
+  const [address, setAddress] = useState('');
+  const [quote, setQuote] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const back = `/model?id=${modelId}&pointId=${pointId}&start=${startDate}&end=${endDate}`;
+
+  useEffect(() => {
+    if (!modelId) return;
+    api.model(modelId, startDate, endDate).then(setModel).catch(setError);
+  }, [modelId, startDate, endDate]);
+
+  useEffect(() => {
+    if (!modelId || !pointId || !startDate || !endDate) return;
+    const deliveryAddress = delivery === 'COURIER' ? (address.trim() || null) : null;
+    const delay = delivery === 'COURIER' ? 350 : 0;
+    const timer = setTimeout(() => {
+      setQuote(null);
+      api.quote({ modelId, pointId, startDate, endDate, deliveryType: delivery, deliveryAddress })
+        .then((q) => { setQuote(q); setError(null); })
+        .catch(setError);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [modelId, pointId, startDate, endDate, delivery, address]);
+
+  async function submit() {
+    if (delivery === 'COURIER' && !address.trim()) {
+      setError(new Error('Укажите адрес доставки'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.book({
+        modelId, pointId, startDate, endDate, deliveryType: delivery,
+        deliveryAddress: delivery === 'COURIER' ? address.trim() : null,
+      });
+      navigate(`/checkout-pay?rental=${created.booking.id}`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!modelId || !startDate || !endDate) {
+    return (
+      <>
+        <Header active="catalog" />
+        <div className="wrap pt32">
+          <h2>Сначала выберите вещь и даты</h2>
+          <Link className="btn p mt24" to="/category">В каталог</Link>
+        </div>
+      </>
+    );
+  }
+
+  const point = model?.points?.find((p) => p.pointId === pointId);
+
   return (
     <>
       <Header active="catalog" />
       <div className="wrap pt32">
-        <Link className="s mute" to="/model">‹ Назад к модели</Link>
+        <Link className="s mute" to={back}>‹ Назад к модели</Link>
         <div className="row jb ac mt16">
           <h1>Оформление брони</h1>
           <div className="steps">
-            <div className="st done">
-              <div className="n">✓</div>
-              Даты
-            </div>
+            <div className="st done"><div className="n">✓</div>Даты</div>
             <div className="ln" />
-            <div className="st on">
-              <div className="n">2</div>
-              Получение
-            </div>
+            <div className="st on"><div className="n">2</div>Получение</div>
             <div className="ln" />
-            <div className="st">
-              <div className="n">3</div>
-              Оплата
-            </div>
+            <div className="st"><div className="n">3</div>Оплата</div>
           </div>
         </div>
         <div className="row g48 mt32">
@@ -34,94 +107,97 @@ export default function CheckoutReceivePage() {
               <div>
                 <div className="s mute">Даты аренды</div>
                 <div className="b mt4" style={{ fontSize: '18px' }}>
-                  17 октября (пт) – 19 октября (вс), 3 суток
+                  {date(startDate, { day: 'numeric', month: 'long', weekday: 'short' })} –{' '}
+                  {date(endDate, { day: 'numeric', month: 'long', weekday: 'short' })}
+                  {quote && `, ${quote.days} ${plural(quote.days, 'сутки', 'суток', 'суток')}`}
                 </div>
-                <div className="s mute mt4">Вернуть до 19 октября, 21:00</div>
+                <div className="s mute mt4">Вернуть до {date(endDate)}</div>
               </div>
-              <Link className="btn t sm" to="/model">Изменить</Link>
+              <Link className="btn t sm" to={back}>Изменить</Link>
             </div>
             <h3 className="mt8">Как получить вещь?</h3>
             <div className="row g16">
-              <div className="opt on f1">
-                <div className="radio on" />
+              <div className={delivery === 'COURIER' ? 'opt on f1' : 'opt f1'} onClick={() => setDelivery('COURIER')}>
+                <div className={delivery === 'COURIER' ? 'radio on' : 'radio'} />
                 <div>
                   <div className="b">Доставка курьером</div>
-                  <div className="s mute mt4">300 ₽ · привезем в выбранный интервал</div>
+                  <div className="s mute mt4">Привезем по адресу, стоимость посчитаем сразу</div>
                 </div>
               </div>
-              <Link className="opt f1" to="/checkout-pickup">
-                <div className="radio" />
+              <div className={delivery === 'PICKUP' ? 'opt on f1' : 'opt f1'} onClick={() => setDelivery('PICKUP')}>
+                <div className={delivery === 'PICKUP' ? 'radio on' : 'radio'} />
                 <div>
                   <div className="b">В пункте выдачи</div>
-                  <div className="s mute mt4">Бесплатно · 3 пункта рядом с вами</div>
+                  <div className="s mute mt4">Бесплатно · {point ? point.name : 'выбранный пункт'}</div>
                 </div>
-              </Link>
+              </div>
             </div>
-            <div className="col g16">
+            {delivery === 'COURIER' ? (
               <div>
                 <div className="lbl">Адрес доставки</div>
-                <div className="inp">Санкт-Петербург, ул. Кораблестроителей, 30, кв. 45</div>
-                <div className="xs mute mt4">
-                  Сохраненный адрес.{' '}
-                  <a href="#" style={{ textDecoration: 'underline' }}>Указать другой</a>
+                <input className="inp" list="spb-addresses" maxLength={300} value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Санкт-Петербург, улица, дом, квартира" />
+                <datalist id="spb-addresses">
+                  {SPB_ADDRESSES.map((a) => <option key={a} value={a} />)}
+                </datalist>
+                <div className="row g8 mt8" style={{ flexWrap: 'wrap' }}>
+                  {SPB_ADDRESSES.slice(0, 4).map((a) => (
+                    <button type="button" key={a} className={address === a ? 'chip on' : 'chip'}
+                      style={{ height: '30px', fontSize: '12px' }}
+                      onClick={() => setAddress(a)}>
+                      {a.replace('Санкт-Петербург, ', '')}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="row g16">
-                <div className="f1">
-                  <div className="lbl">Подъезд, этаж, домофон</div>
-                  <div className="inp">2 подъезд, 7 этаж, домофон 45</div>
-                </div>
-                <div className="f1">
-                  <div className="lbl">Дата доставки</div>
-                  <div className="inp">17 октября, пятница</div>
-                </div>
+            ) : point && (
+              <div className="fill pad24">
+                <div className="b">{point.name}</div>
+                <div className="s mute mt4">{point.address}</div>
+                {point.workHours && <div className="s mute mt4">Часы работы: {point.workHours}</div>}
+                <div className="s mt8">Покажите код получения сотруднику — он появится после оплаты.</div>
               </div>
-              <div>
-                <div className="lbl">Интервал</div>
-                <div className="row g8">
-                  <span className="chip">10:00–14:00</span>
-                  <span className="chip">14:00–18:00</span>
-                  <span className="chip on">18:00–21:00</span>
-                </div>
-              </div>
-              <div>
-                <div className="lbl">Комментарий курьеру</div>
-                <div className="inp ph2">Например, позвонить за 30 минут</div>
-              </div>
-            </div>
+            )}
+            <ErrorBox error={error} />
           </div>
-          <div className="box pad24" style={{ width: '384px', alignSelf: 'flex-start' }}>
-            <div className="row g16 ac">
-              <Photo width={72} height={72} />
-              <div>
-                <div className="b">Моющий пылесос Karcher SE 4</div>
-                <div className="s mute mt4">17–19 октября · 3 суток</div>
+          <div className="box pad24" style={{ width: '384px', alignSelf: 'flex-start', flex: 'none' }}>
+            {!model && <Loading />}
+            {model && (
+              <div className="row g16 ac">
+                <Photo width={72} height={72} src={model.photos?.[0]} />
+                <div>
+                  <div className="b">{model.name}</div>
+                  <div className="s mute mt4">{date(startDate)} – {date(endDate)}</div>
+                </div>
               </div>
-            </div>
+            )}
             <div className="hr mt24" />
-            <div className="col g12 mt24">
-              <div className="kv">
-                <span>Аренда, 500 ₽ × 3 суток</span>
-                <span className="num">1 500 ₽</span>
-              </div>
-              <div className="kv">
-                <span>Доставка 17 октября</span>
-                <span className="num">300 ₽</span>
-              </div>
-              <div className="kv">
-                <span>Залог</span>
-                <span className="num">3 000 ₽</span>
-              </div>
-            </div>
-            <div className="hr mt16" />
-            <div className="kv tot mt16">
-              <span>Итого</span>
-              <span className="num">4 800 ₽</span>
-            </div>
-            <div className="xs mute mt8">
-              Залог 3 000 ₽ заблокируем на карте и вернем в течение 3 дней после проверки вещи.
-            </div>
-            <Link className="btn p w mt24" to="/checkout-pay">Далее: оплата</Link>
+            {quote ? (
+              <>
+                <div className="col g12 mt24">
+                  <div className="kv">
+                    <span>Аренда, {rub(quote.dailyRate)} × {quote.days}</span>
+                    <span className="num">{rub(quote.rentAmount)}</span>
+                  </div>
+                  {quote.discountPercent > 0 && (
+                    <div className="kv"><span>Скидка за уровень доверия</span><span className="num">−{quote.discountPercent}%</span></div>
+                  )}
+                  {Number(quote.deliveryCost) > 0 && (
+                    <div className="kv"><span>Доставка</span><span className="num">{rub(quote.deliveryCost)}</span></div>
+                  )}
+                  <div className="kv"><span>Залог</span><span className="num">{rub(quote.depositAmount)}</span></div>
+                </div>
+                <div className="hr mt16" />
+                <div className="kv tot mt16"><span>Итого</span><span className="num">{rub(quote.total)}</span></div>
+                <div className="xs mute mt8">
+                  Залог {rub(quote.depositAmount)} вернем после проверки вещи.
+                </div>
+              </>
+            ) : !error && <Loading />}
+            <button type="button" className="btn p w mt24" disabled={busy || !quote} onClick={submit}>
+              {busy ? 'Бронируем…' : 'Далее: оплата'}
+            </button>
           </div>
         </div>
       </div>

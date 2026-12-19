@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: sharely
+
+resources:
+- external-secret.yaml
+
+helmCharts:
+- apiVersions:
+  - gateway.networking.k8s.io/v1/HTTPRoute
+  name: app-template
+  namespace: sharely
+  releaseName: sharely
+  repo: oci://ghcr.io/bjw-s-labs/helm
+  valuesFile: values.yaml
+  version: 5.1.0
+
+images:
+- name: alpine
+  newTag: "3.20"
+- name: registry.dc.lysmux.dev/apps/sharely-frontend
+  newTag: c38bf8fe
+- name: registry.dc.lysmux.dev/apps/sharely-notify
+  newTag: 5fc226f3
+- name: registry.dc.lysmux.dev/apps/sharely-payment
+  newTag: 759e300f
+- name: registry.dc.lysmux.dev/apps/sharely-rating
+  newTag: 759e300f
+
+labels:
+- pairs:
+    app.kubernetes.io/part-of: sharely

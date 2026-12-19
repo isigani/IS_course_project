@@ -21,6 +21,8 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,11 +42,18 @@ public class CatalogService {
     }
 
     public List<CatalogDto.PointAvailability> points() {
+        Map<Long, Long> counts = entityManager.createQuery(
+                        "SELECT u.point.id, COUNT(u) FROM EquipmentUnit u "
+                                + "WHERE u.status = :ready AND u.model.published = TRUE GROUP BY u.point.id",
+                        Object[].class)
+                .setParameter("ready", EquipmentUnit.Status.READY)
+                .getResultStream()
+                .collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
         return entityManager.createQuery(
                         "SELECT p FROM PickupPoint p WHERE p.active = TRUE ORDER BY p.id", PickupPoint.class)
                 .getResultStream()
                 .map(p -> new CatalogDto.PointAvailability(p.getId(), p.getName(), p.getAddress(),
-                        p.getWorkHours(), 0))
+                        p.getWorkHours(), counts.getOrDefault(p.getId(), 0L).intValue()))
                 .toList();
     }
 

@@ -121,6 +121,7 @@ public class InspectionFlowService {
 
         events.refund(rental, refund);
         List<String> ratingEvents = rate(rental, damages);
+        events.rentalClosed(rental);
         events.notifyClient(rental, "DEPOSIT_SETTLED", "Результат техосмотра",
                 "Аренда №" + rental.getId() + " закрыта. Залог " + rental.getDepositAmount() + " ₽, штраф за просрочку "
                         + rental.getPenaltyAmount() + " ₽, повреждения " + damageSum + " ₽, к возврату " + refund + " ₽"

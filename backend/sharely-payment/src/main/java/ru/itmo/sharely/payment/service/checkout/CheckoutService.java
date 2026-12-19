@@ -30,6 +30,7 @@ public class CheckoutService {
     private final PaymentRepository payments;
     private final PaymentGateway gateway;
     private final StripeProperties stripe;
+    private final PaymentSync sync;
 
     @Transactional(readOnly = true)
     public CheckoutDto.GatewayInfo gatewayInfo() {
@@ -55,6 +56,13 @@ public class CheckoutService {
         return refund(original, amount, idempotencyKey);
     }
 
+    public Payment refundByKey(String originalKey, BigDecimal amount, String idempotencyKey) {
+        Payment original = payments.findByIdempotencyKey(originalKey)
+                .filter(p -> p.getType() != Payment.Type.REFUND && p.getStatus() == Payment.Status.SUCCEEDED)
+                .orElseThrow(() -> EventHandler.rejected("Нет оплаченного платежа " + originalKey + " для возврата"));
+        return refund(original, amount, idempotencyKey);
+    }
+
     public PaymentDto.Response refund(long paymentId, BigDecimal amount, String idempotencyKey) {
         return PaymentDto.Response.from(refund(payments.getRequired(paymentId), amount, idempotencyKey));
     }
@@ -66,7 +74,7 @@ public class CheckoutService {
 
     public CheckoutDto.Checkout checkout(long paymentId) {
         Payment payment = payable(paymentId);
-        GatewayPayment state = payment.getStripePaymentId() == null
+        GatewayPayment state = payment.getStripePaymentId() == null || payment.getStripePaymentId().startsWith("cs_")
                 ? gateway.create(payment)
                 : gateway.retrieve(payment.getStripePaymentId());
         apply(payment, state);
@@ -76,6 +84,52 @@ public class CheckoutService {
         return new CheckoutDto.Checkout(payment.getId(), payment.getRentalId(), payment.getAmount(),
                 stripe.currency(), payment.getStatus(), payment.getStripePaymentId(), state.clientSecret(),
                 stripe.publishableKey());
+    }
+
+    public CheckoutDto.Session checkoutSession(long paymentId, String successUrl, String cancelUrl) {
+        Payment payment = payable(paymentId);
+        if (payment.getStripePaymentId() != null) {
+            refresh(payment);
+            if (payment.getStatus() == Payment.Status.SUCCEEDED) {
+                throw ApiException.conflict("Платеж уже оплачен");
+            }
+        }
+        PaymentGateway.CheckoutSession session = gateway.checkoutSession(payment, successUrl, cancelUrl);
+        payment.setStripePaymentId(session.sessionId());
+        payment.setStatus(session.status());
+        sync.changed(payment);
+        log(payment, "Создана страница оплаты Stripe Checkout");
+        return new CheckoutDto.Session(payment.getId(), payment.getRentalId(), session.sessionId(), session.url());
+    }
+
+    public void cancelPending(long rentalId, Payment.Type type) {
+        payments.findByRentalIdAndTypeAndStatus(rentalId, type, Payment.Status.PENDING).forEach(this::cancel);
+    }
+
+    public void cancelPending(String idempotencyKey) {
+        payments.findByIdempotencyKey(idempotencyKey)
+                .filter(payment -> payment.getStatus() == Payment.Status.PENDING)
+                .ifPresent(this::cancel);
+    }
+
+    private void cancel(Payment payment) {
+        if (payment.getStripePaymentId() != null) {
+            refresh(payment);
+            if (payment.getStatus() != Payment.Status.PENDING) {
+                return;
+            }
+            gateway.cancel(payment.getStripePaymentId());
+        }
+        payment.setStatus(Payment.Status.FAILED);
+        sync.changed(payment);
+        log(payment, "Неоплаченный платеж отменен");
+    }
+
+    public void reconcile(long paymentId) {
+        Payment payment = payments.getRequired(paymentId);
+        if (payment.getStatus() == Payment.Status.PENDING && payment.getStripePaymentId() != null) {
+            refresh(payment);
+        }
     }
 
     public PaymentDto.Response sync(long paymentId) {
@@ -88,7 +142,7 @@ public class CheckoutService {
 
     public PaymentDto.Response confirmWithTestCard(long paymentId, String testPaymentMethod) {
         Payment payment = payable(paymentId);
-        if (payment.getStripePaymentId() == null) {
+        if (payment.getStripePaymentId() == null || payment.getStripePaymentId().startsWith("cs_")) {
             apply(payment, gateway.create(payment));
         }
         apply(payment, gateway.confirmWithTestCard(payment.getStripePaymentId(), testPaymentMethod));
@@ -157,12 +211,13 @@ public class CheckoutService {
         return payment;
     }
 
-    private static void apply(Payment payment, GatewayPayment state) {
+    private void apply(Payment payment, GatewayPayment state) {
         payment.setStripePaymentId(state.id());
         payment.setStatus(state.status());
         if (state.cardLast4() != null) {
             payment.setCardLast4(state.cardLast4());
         }
+        sync.changed(payment);
     }
 
     private static void log(Payment payment, String message) {

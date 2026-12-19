@@ -1,0 +1,22 @@
+include:
+  - component: $CI_SERVER_FQDN/cicd/templates/buildkit@1.3.0
+    inputs:
+      job_name: build-image
+      stage: build
+      registry_repository: apps/sharely-frontend
+  - component: $CI_SERVER_FQDN/cicd/templates/release@1.3.0
+    inputs:
+      job_name: release
+      stage: deploy
+      registry_repository: apps/sharely-frontend
+      gitops_path: apps/sharely
+
+stages:
+  - build
+  - deploy
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG

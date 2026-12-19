@@ -8,5 +8,8 @@ spring:
     import: classpath:sharely-common.yml
 
 sharely:
+  security:
+    remote-user-state: true
   events:
     receiver-enabled: true
+    grpc-port: ${GRPC_PORT:0}

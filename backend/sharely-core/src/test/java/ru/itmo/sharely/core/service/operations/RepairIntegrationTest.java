@@ -52,7 +52,7 @@ class RepairIntegrationTest extends IntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.unitStatus").value("REPAIR"))
                 .andExpect(jsonPath("$.affectedRentals[0]").value(bookingId))).get("id").asLong();
-        send(technician).andExpect(status().isConflict());
+        send(technician).andExpect(status().isUnprocessableEntity());
         assertThat(unitStatus()).isEqualTo("REPAIR");
         assertThat(jdbc.queryForList("""
                 SELECT DISTINCT (payload ->> 'user_id')::BIGINT FROM outbox_event

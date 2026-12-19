@@ -104,10 +104,9 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
         perform(post("/api/bookings/" + rentalId + "/buyout"), client, null).andExpect(status().isConflict());
         assertThat(outbox("PAYMENT", "CREATE_PAYMENT", rentalId))
                 .containsEntry("type", "BUYOUT").containsEntry("amount", "22290.00");
+        paySpecific(rentalId, "BUYOUT", new BigDecimal("22290.00"), lastPaymentEventId(rentalId));
         perform(post("/api/operations/rentals/" + rentalId + "/return"), login(EMPLOYEE_POINT_2, SEED_PASSWORD),
                 Map.of("completeness", "Приставка")).andExpect(status().isConflict());
-
-        paySpecific(rentalId, "BUYOUT", new BigDecimal("22290.00"), lastPaymentEventId(rentalId));
         assertThat(automation.completePaidBuyouts()).isEqualTo(1);
 
         assertThat(rentalStatus(rentalId)).isEqualTo("CLOSED");
@@ -355,7 +354,8 @@ class RentalLifecycleIntegrationTest extends RentalFlowTest {
         assertThat(outbox("PAYMENT", "REFUND_PAYMENT", rentalId).get("amount")).isEqualTo("1700.00");
         assertThat(jdbc.queryForList("""
                 SELECT payload ->> 'event_type' FROM outbox_event
-                WHERE target = 'RATING' AND payload ->> 'rental_id' = ? ORDER BY id""", String.class,
+                WHERE target = 'RATING' AND event_type = 'RATING_CHANGE' AND payload ->> 'rental_id' = ? ORDER BY id""",
+                String.class,
                 String.valueOf(rentalId))).containsExactly("OVERDUE", "DIRT", "MINOR_DAMAGE");
         damage(inspectionId, technician, 2).andExpect(status().isConflict());
     }

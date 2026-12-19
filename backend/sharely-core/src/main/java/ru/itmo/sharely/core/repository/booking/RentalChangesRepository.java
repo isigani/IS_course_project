@@ -16,11 +16,8 @@ public class RentalChangesRepository {
             FROM outbox_event e
             JOIN rental r ON r.id = (e.payload ->> 'rental_id')::BIGINT
             LEFT JOIN payment p ON p.idempotency_key = 'outbox-' || e.id
+            LEFT JOIN extension_request x ON x.event_id = e.id
             WHERE e.target = 'PAYMENT' AND e.event_type = 'CREATE_PAYMENT' AND e.payload ->> 'type' = 'EXTENSION'
-              AND (e.payload ->> 'end_date')::DATE > r.end_date
-              AND NOT EXISTS (SELECT 1 FROM outbox_event x
-                              WHERE x.event_type = 'REFUND_PAYMENT'
-                                AND x.payload ->> 'extension_event' = e.id::TEXT)
             """;
 
     private final JdbcClient jdbc;
@@ -49,6 +46,7 @@ public class RentalChangesRepository {
 
     public boolean extensionPending(long rentalId, int holdMinutes) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 " + EXTENSION_EVENTS + """
+                          AND x.event_id IS NULL
                           AND r.id = ? AND COALESCE(p.status, 'PENDING') <> 'FAILED'
                           AND e.created_at > NOW() - MAKE_INTERVAL(mins => ?))""")
                 .params(rentalId, holdMinutes)
@@ -58,10 +56,30 @@ public class RentalChangesRepository {
 
     public List<PaidExtension> paidExtensions() {
         return jdbc.sql("SELECT r.id AS rental_id, e.id AS event_id, (e.payload ->> 'end_date')::DATE AS end_date, "
-                        + "p.amount " + EXTENSION_EVENTS + " AND p.status = 'SUCCEEDED' ORDER BY e.id")
+                        + "p.amount, x.status = 'EXPIRED' AS expired " + EXTENSION_EVENTS
+                        + " AND p.status = 'SUCCEEDED' AND (x.event_id IS NULL OR x.status = 'EXPIRED') ORDER BY e.id")
                 .query((rs, row) -> new PaidExtension(rs.getLong("rental_id"), rs.getLong("event_id"),
-                        rs.getObject("end_date", LocalDate.class), rs.getBigDecimal("amount")))
+                        rs.getObject("end_date", LocalDate.class), rs.getBigDecimal("amount"),
+                        rs.getBoolean("expired")))
                 .list();
+    }
+
+    public List<ExpiredExtension> expiredExtensions(int holdMinutes) {
+        return jdbc.sql("SELECT r.id AS rental_id, e.id AS event_id " + EXTENSION_EVENTS + """
+                          AND x.event_id IS NULL AND p.status = 'PENDING'
+                          AND e.created_at <= NOW() - MAKE_INTERVAL(mins => ?)
+                        ORDER BY e.id""")
+                .param(holdMinutes)
+                .query((rs, row) -> new ExpiredExtension(rs.getLong("rental_id"), rs.getLong("event_id")))
+                .list();
+    }
+
+    public void extensionResult(long eventId, long rentalId, String status) {
+        jdbc.sql("""
+                        INSERT INTO extension_request (event_id, rental_id, status) VALUES (?, ?, ?)
+                        ON CONFLICT (event_id) DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()""")
+                .params(eventId, rentalId, status)
+                .update();
     }
 
     public List<Long> paidPendingBuyouts() {
@@ -86,6 +104,18 @@ public class RentalChangesRepository {
                 .single();
     }
 
-    public record PaidExtension(long rentalId, long eventId, LocalDate endDate, BigDecimal amount) {
+    public boolean buyoutPaid(long rentalId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM payment p
+                                       WHERE p.rental_id = ? AND p.type = 'BUYOUT' AND p.status = 'SUCCEEDED')""")
+                .param(rentalId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    public record PaidExtension(long rentalId, long eventId, LocalDate endDate, BigDecimal amount, boolean expired) {
+    }
+
+    public record ExpiredExtension(long rentalId, long eventId) {
     }
 }

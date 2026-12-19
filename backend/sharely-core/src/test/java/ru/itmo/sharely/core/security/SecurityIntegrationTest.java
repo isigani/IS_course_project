@@ -114,7 +114,7 @@ class SecurityIntegrationTest extends IntegrationTest {
                 {"fullName": "Юный Клиент", "email": "young@example.com", "phone": "+79990000002",
                  "password": "password123", "birthDate": "2015-01-01", "pdConsent": true}""";
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(minor))
-                .andExpect(status().isConflict());
+                .andExpect(status().isUnprocessableEntity());
 
         String noConsent = """
                 {"fullName": "Без Согласия", "email": "noconsent@example.com", "phone": "+79990000003",

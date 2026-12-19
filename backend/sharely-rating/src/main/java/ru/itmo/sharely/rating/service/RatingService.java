@@ -31,6 +31,7 @@ public class RatingService {
 
     private final ClientRatingRepository clients;
     private final RatingEventRepository events;
+    private final RatingSync sync;
 
     public Optional<RatingEvent> applyRule(long rentalId, RatingEvent.Type type, int days) {
         if (type == RatingEvent.Type.MANUAL) {
@@ -97,6 +98,7 @@ public class RatingService {
         event.setComment(comment);
         events.save(event);
         clients.updateRating(clientId, after);
+        sync.rating(clientId, after);
         log.atInfo()
                 .addKeyValue("clientId", clientId)
                 .addKeyValue("rentalId", rentalId)

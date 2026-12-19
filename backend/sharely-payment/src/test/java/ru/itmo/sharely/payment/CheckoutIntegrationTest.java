@@ -44,7 +44,7 @@ class CheckoutIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        EmbeddedDatabase.register(registry);
+        EmbeddedDatabase.registerService(registry, "payment");
     }
 
     @Autowired
@@ -114,9 +114,8 @@ class CheckoutIntegrationTest {
         JsonNode mine = body(perform(get("/api/payments/my").param("size", "100"),
                 token(AWAITING_RENTAL_OWNER, Roles.CLIENT)).andExpect(status().isOk()));
 
-        List<Long> ownRentals = jdbc.queryForList("""
-                SELECT r.id FROM rental r JOIN client_profile cp ON cp.id = r.client_id
-                WHERE cp.user_id = ?""", Long.class, AWAITING_RENTAL_OWNER);
+        List<Long> ownRentals = jdbc.queryForList(
+                "SELECT rental_id FROM rental_owner WHERE user_id = ?", Long.class, AWAITING_RENTAL_OWNER);
         assertThat(mine.get("content")).allSatisfy(p -> assertThat(ownRentals).contains(p.get("rentalId").asLong()));
         assertThat(mine.get("content").findValuesAsText("id")).contains(String.valueOf(paymentId));
     }
@@ -182,7 +181,7 @@ class CheckoutIntegrationTest {
         String manager = token(MANAGER, Roles.MANAGER);
 
         refund(paymentId, client, "r-client", 100).andExpect(status().isForbidden());
-        refund(paymentId, manager, "r-early", 100).andExpect(status().isConflict());
+        refund(paymentId, manager, "r-early", 100).andExpect(status().isUnprocessableEntity());
 
         confirm(paymentId, client, "pm_card_visa").andExpect(status().isOk());
         refund(paymentId, manager, "r-" + paymentId + "-1", 1500)
@@ -192,8 +191,42 @@ class CheckoutIntegrationTest {
                 .andExpect(jsonPath("$.refundOfId").value(paymentId));
         refund(paymentId, manager, "r-" + paymentId + "-1", 1500).andExpect(status().isCreated());
         refund(paymentId, manager, "r-" + paymentId + "-2", 600)
-                .andExpect(status().isConflict())
+                .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value(containsString("больше исходного платежа")));
+    }
+
+    @Test
+    void blockedUserIsRejectedRightAfterUserStateEvent() throws Exception {
+        String client = token(AWAITING_RENTAL_OWNER, Roles.CLIENT);
+        perform(get("/api/payments/my"), client).andExpect(status().isOk());
+
+        sendEvent(EVENT_IDS.incrementAndGet(), "USER_STATE",
+                Map.of("user_id", AWAITING_RENTAL_OWNER, "role", "CLIENT", "blocked", true))
+                .andExpect(status().isAccepted());
+        try {
+            perform(get("/api/payments/my"), client).andExpect(status().isUnauthorized());
+        } finally {
+            sendEvent(EVENT_IDS.incrementAndGet(), "USER_STATE",
+                    Map.of("user_id", AWAITING_RENTAL_OWNER, "role", "CLIENT", "blocked", false))
+                    .andExpect(status().isAccepted());
+        }
+        perform(get("/api/payments/my"), client).andExpect(status().isOk());
+    }
+
+    @Test
+    void cancelByKeyTouchesOnlyThatPayment() throws Exception {
+        long first = createPayment(AWAITING_RENTAL, 111);
+        long second = createPayment(AWAITING_RENTAL, 222);
+        String key = jdbc.queryForObject("SELECT idempotency_key FROM payment WHERE id = ?", String.class, first);
+
+        sendEvent(EVENT_IDS.incrementAndGet(), "CANCEL_PAYMENT",
+                Map.of("rental_id", AWAITING_RENTAL, "type", "RENT", "idempotency_key", key))
+                .andExpect(status().isAccepted());
+
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE id = ?", String.class, first))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE id = ?", String.class, second))
+                .isEqualTo("PENDING");
     }
 
     @Test

@@ -5,3 +5,4 @@
 \i V3__fill.sql
 \i V4__passport_access.sql
 \i V5__repair_dispute_reports.sql
+\i V6__reliability.sql

@@ -2,6 +2,8 @@ package ru.itmo.sharely.notify.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import ru.itmo.sharely.common.EntityRepository;
 import ru.itmo.sharely.common.events.EventHandler;
@@ -12,10 +14,12 @@ import java.util.Locale;
 
 @Slf4j
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE)
 @RequiredArgsConstructor
 public class NotificationEventHandler implements EventHandler {
 
     private final EntityRepository repository;
+    private final EmailSender mail;
 
     @Override
     public boolean supports(String type) {
@@ -31,11 +35,17 @@ public class NotificationEventHandler implements EventHandler {
         notification.setTitle(event.text("title"));
         notification.setBody(event.text("body"));
         if (notification.getChannel() == Notification.Channel.EMAIL) {
-            notification.setStatus(Notification.Status.SENT);
+
+            String email = event.text("email", null);
+            boolean sent = email != null ? mail.send(email, notification.getTitle(), notification.getBody())
+                    : !mail.enabled();
+
+            notification.setStatus(sent ? Notification.Status.SENT : Notification.Status.FAILED);
             log.atInfo()
                     .addKeyValue("userId", notification.getUserId())
                     .addKeyValue("notificationType", event.type())
-                    .log("Письмо отправлено (эмуляция)");
+                    .addKeyValue("status", notification.getStatus())
+                    .log("Письмо обработано");
         }
         repository.save(notification);
     }

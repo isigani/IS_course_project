@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package ru.itmo.sharely.common.events.grpc;
+
+option java_multiple_files = true;
+option java_package = "ru.itmo.sharely.common.events.grpc";
+
+service EventDeliveryService {
+  rpc Deliver (EventRequest) returns (EventResponse);
+}
+
+message EventRequest {
+  int64 id = 1;
+  string type = 2;
+  string payload_json = 3;
+  string idempotency_key = 4;
+}
+
+message EventResponse {
+  bool accepted = 1;
+}

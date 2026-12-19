@@ -20,13 +20,15 @@ public class ReviewService extends CrudService<Review, Long, ReviewDto.Request, 
     private final ReviewRepository reviews;
     private final ClientRatingRepository clients;
     private final RatingService rating;
+    private final RatingSync sync;
 
     public ReviewService(EntityRepository repository, ReviewRepository reviews, ClientRatingRepository clients,
-                         RatingService rating) {
+                         RatingService rating, RatingSync sync) {
         super(repository, Review.class, Review::new, ReviewDto.Response::from);
         this.reviews = reviews;
         this.clients = clients;
         this.rating = rating;
+        this.sync = sync;
     }
 
     @Override
@@ -42,6 +44,10 @@ public class ReviewService extends CrudService<Review, Long, ReviewDto.Request, 
         if (!Objects.equals(owner, rating.currentClient())) {
             throw ApiException.notFound("Rental", request.rentalId());
         }
+
+        if (!clients.rentalClosed(request.rentalId())) {
+            throw ApiException.conflict("Отзыв можно оставить только после завершения аренды");
+        }
         if (reviews.existsByRentalIdAndHiddenFalse(request.rentalId())) {
             throw ApiException.conflict("Отзыв на эту аренду уже оставлен");
         }
@@ -55,6 +61,7 @@ public class ReviewService extends CrudService<Review, Long, ReviewDto.Request, 
                 .addKeyValue("rentalId", saved.getRentalId())
                 .addKeyValue("score", saved.getScore())
                 .log("Клиент оставил отзыв");
+        sync.review(saved);
         return ReviewDto.Response.from(saved);
     }
 
@@ -65,6 +72,7 @@ public class ReviewService extends CrudService<Review, Long, ReviewDto.Request, 
                 .addKeyValue("reviewId", reviewId)
                 .addKeyValue("rentalId", review.getRentalId())
                 .log("Отзыв скрыт модератором");
+        sync.review(review);
         return ReviewDto.Response.from(review);
     }
 }

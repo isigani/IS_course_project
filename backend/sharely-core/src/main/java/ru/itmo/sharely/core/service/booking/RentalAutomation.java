@@ -6,9 +6,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.sharely.core.entity.rental.Rental;
+import ru.itmo.sharely.core.repository.booking.DebtRepository;
 import ru.itmo.sharely.core.repository.booking.RentalChangesRepository;
 import ru.itmo.sharely.core.repository.rental.RentalRepository;
 import ru.itmo.sharely.core.repository.system.RuleRepository;
+import ru.itmo.sharely.core.service.user.DebtService;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -33,6 +35,8 @@ public class RentalAutomation {
     private final RentalChangesRepository changes;
     private final ExtensionService extensions;
     private final BuyoutFlowService buyouts;
+    private final DebtRepository debts;
+    private final DebtService debtService;
 
     public int confirmPaid() {
         return each(rentals.findPaidAwaiting(), Rental.Status.AWAITING_PAYMENT, rental -> {
@@ -60,6 +64,19 @@ public class RentalAutomation {
             }
         }
         return applied;
+    }
+
+    public int settlePaidDebts() {
+        List<DebtRepository.PaidDebt> paid = debts.paidUnsettled();
+        paid.forEach(debtService::settle);
+        return paid.size();
+    }
+
+    public int expireUnpaidExtensions() {
+        List<RentalChangesRepository.ExpiredExtension> expired =
+                changes.expiredExtensions(rules.integer(PricingService.HOLD_MINUTES));
+        expired.forEach(extensions::expireUnpaid);
+        return expired.size();
     }
 
     public int completePaidBuyouts() {
@@ -110,6 +127,7 @@ public class RentalAutomation {
         List<Long> ids = rentals.findNotReturned(rules.integer(PricingService.NOT_RETURNED_DAYS));
         return each(ids, Rental.Status.OVERDUE, rental -> {
             rental.getClient().setBookingBlockedUntil(OffsetDateTime.now().plusYears(BLOCK_YEARS));
+            events.clientSync(rental);
             events.rating(rental, NOT_RETURNED);
             events.notifyClient(rental, NOT_RETURNED, "Аренды заблокированы",
                     "Оборудование по аренде №" + rental.getId() + " не возвращено. Случай передан менеджеру");

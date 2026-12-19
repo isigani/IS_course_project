@@ -44,13 +44,13 @@ class DisputeIntegrationTest extends RentalFlowTest {
         assertThat(debt()).isEqualByComparingTo("2000");
         String client = login(CLIENT, SEED_PASSWORD);
 
-        open(rentalId, client, "25000").andExpect(status().isConflict())
+        open(rentalId, client, "25000").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value(containsString("больше удержания")));
         jdbc.update("""
                 UPDATE inspection SET started_at = NOW() - INTERVAL '16 days',
                                                    finished_at = NOW() - INTERVAL '15 days'
                 WHERE rental_id = ?""", rentalId);
-        open(rentalId, client, "8000").andExpect(status().isConflict())
+        open(rentalId, client, "8000").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value(containsString("истек")));
         jdbc.update("""
                 UPDATE inspection SET started_at = NOW() - INTERVAL '1 hour', finished_at = NOW()

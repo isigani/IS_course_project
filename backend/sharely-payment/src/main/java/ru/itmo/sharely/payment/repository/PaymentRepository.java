@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import ru.itmo.sharely.common.ApiException;
 import ru.itmo.sharely.payment.entity.Payment;
 
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
@@ -16,29 +18,31 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByStripePaymentId(String stripePaymentId);
 
+    List<Payment> findByRentalIdAndTypeAndStatus(Long rentalId, Payment.Type type, Payment.Status status);
+
+    List<Payment> findByStatusAndTypeNotAndStripePaymentIdIsNotNullAndCreatedAtBefore(
+            Payment.Status status, Payment.Type type, OffsetDateTime createdBefore);
+
     Optional<Payment> findFirstByRentalIdAndTypeAndStatusOrderByIdDesc(Long rentalId, Payment.Type type,
                                                                         Payment.Status status);
 
     @Query(value = """
-            SELECT cp.user_id
-            FROM rental r
-            JOIN client_profile cp ON cp.id = r.client_id
-            WHERE r.id = :rentalId""", nativeQuery = true)
+            SELECT ro.user_id
+            FROM rental_owner ro
+            WHERE ro.rental_id = :rentalId""", nativeQuery = true)
     Optional<Long> findRentalOwner(@Param("rentalId") long rentalId);
 
     @Query(value = """
             SELECT p.*
             FROM payment p
-            JOIN rental r ON r.id = p.rental_id
-            JOIN client_profile cp ON cp.id = r.client_id
-            WHERE cp.user_id = :userId
+            JOIN rental_owner ro ON ro.rental_id = p.rental_id
+            WHERE ro.user_id = :userId
             ORDER BY p.created_at DESC, p.id DESC""",
             countQuery = """
             SELECT COUNT(*)
             FROM payment p
-            JOIN rental r ON r.id = p.rental_id
-            JOIN client_profile cp ON cp.id = r.client_id
-            WHERE cp.user_id = :userId""",
+            JOIN rental_owner ro ON ro.rental_id = p.rental_id
+            WHERE ro.user_id = :userId""",
             nativeQuery = true)
     Page<Payment> findByOwner(@Param("userId") long userId, Pageable pageable);
 

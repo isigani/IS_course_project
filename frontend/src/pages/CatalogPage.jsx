@@ -1,11 +1,60 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
-import Header from '../components/Header';
+import Header, { useUnread } from '../components/Header';
+import ModelCard, { ErrorBox } from '../components/ModelCard';
 import Photo from '../components/Photo';
+import { api, initials, plural, rub } from '../api';
+import { useAuth } from '../auth';
+
+const HERO_SLIDES = [
+  { task: 'отмыть диван', name: 'Моющий пылесос Karcher SE 4', price: '600 ₽ / сутки', photo: '/uploads/models/1-1.jpg', modelId: 1 },
+  { task: 'повесить полку', name: 'Перфоратор Bosch GBH 2-26', price: '400 ₽ / сутки', photo: '/uploads/models/3-1.jpg', modelId: 3 },
+  { task: 'покосить газон', name: 'Газонокосилка Husqvarna LC 140', price: '800 ₽ / сутки', photo: '/uploads/models/5-1.jpg', modelId: 5 },
+  { task: 'поиграть с друзьями', name: 'Игровая приставка PlayStation 5', price: '900 ₽ / сутки', photo: '/uploads/models/7-1.jpg', modelId: 7 },
+];
+
+const CATEGORY_PHOTO = {
+  1: '/uploads/models/1-1.jpg',
+  2: '/uploads/models/3-1.jpg',
+  3: '/uploads/models/5-1.jpg',
+  4: '/uploads/models/7-1.jpg',
+  5: '/uploads/models/10-1.jpg',
+};
 
 export default function CatalogPage() {
   const [showSticky, setShowSticky] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const { user } = useAuth();
+  const unread = useUnread();
+  const [categories, setCategories] = useState([]);
+  const [popular, setPopular] = useState([]);
+  const [allModels, setAllModels] = useState({});
+  const [points, setPoints] = useState([]);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length), 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const baseSlide = HERO_SLIDES[slideIdx];
+  const liveModel = allModels[baseSlide.modelId];
+  const slide = liveModel
+    ? { ...baseSlide, name: liveModel.name, price: `${rub(liveModel.dailyRate)} / сутки`, photo: liveModel.photoUrl || baseSlide.photo }
+    : baseSlide;
+
+  useEffect(() => {
+    api.categories().then(setCategories).catch(setError);
+    api.models({ sort: 'RATING', size: 4 }).then((p) => setPopular(p.content)).catch(setError);
+    api.models({ size: 50 }).then((p) => {
+      setAllModels(Object.fromEntries((p.content || []).map((m) => [m.id, m])));
+    }).catch(() => {});
+    api.points().then(setPoints).catch(() => {});
+  }, []);
+
+  const totalModels = categories.reduce((sum, c) => sum + c.modelCount, 0);
+  const catName = Object.fromEntries(categories.map((c) => [c.id, c.name]));
 
   useEffect(() => {
     function onScroll() {
@@ -42,14 +91,18 @@ export default function CatalogPage() {
                 <path d="M10 20a2 2 0 0 0 4 0" />
               </svg>
             </Link>
-            <Link className="prof" to="/profile" style={{ color: '#FFFFFF' }}>
-              <div className="ava" style={{ background: '#333333', color: '#FFFFFF' }}>ВР</div>
-              Профиль
-            </Link>
+            {user ? (
+              <Link className="prof" to="/profile" style={{ color: '#FFFFFF' }}>
+                <div className="ava" style={{ background: '#333333', color: '#FFFFFF' }}>{initials(user.fullName)}</div>
+                <span className="prof-label">Профиль{unread > 0 ? ` · ${unread}` : ''}</span>
+              </Link>
+            ) : (
+              <Link className="btn sm" to="/login" style={{ background: '#FFFFFF', color: '#111111' }}>Войти</Link>
+            )}
           </div>
         </div>
-        <div className="wrap row" style={{ paddingTop: '64px', gap: '56px' }}>
-          <div style={{ width: '640px' }}>
+        <div className="wrap hero-grid">
+          <div>
             <div className="s" style={{ color: '#AAAAAA', letterSpacing: '1px', textTransform: 'uppercase' }}>
               Аренда вещей в Санкт-Петербурге
             </div>
@@ -59,23 +112,27 @@ export default function CatalogPage() {
             </div>
             <div className="task mt40">
               Мне нужно{' '}
-              <u>отмыть диван</u>
+              <u>{slide.task}</u>
             </div>
             <div className="dots mt16">
-              <i className="on" />
-              <i />
-              <i />
-              <i />
+              {HERO_SLIDES.map((s, idx) => (
+                <i
+                  key={s.modelId}
+                  className={idx === slideIdx ? 'on' : ''}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setSlideIdx(idx)}
+                />
+              ))}
             </div>
-            <Link to="/search" className="row ac g12 mt32" style={{ width: '600px', height: '56px', background: '#FFFFFF', borderRadius: '10px', padding: '0 8px 0 20px', color: '#111111' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#777777" strokeWidth="2">
+            <Link to="/search" className="row ac g12 mt32 hero-search" style={{ maxWidth: '600px', width: '100%', height: '56px', background: '#FFFFFF', borderRadius: '10px', padding: '0 8px 0 16px', color: '#111111' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#777777" strokeWidth="2" style={{ flex: 'none' }}>
                 <circle cx="11" cy="11" r="7" />
                 <line x1="16.5" y1="16.5" x2="21" y2="21" />
               </svg>
-              <span className="f1" style={{ fontSize: '17px', color: '#888888' }}>
-                Опишите свою задачу или найдите вещь
+              <span className="f1" style={{ fontSize: '16px', color: '#888888', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                Опишите задачу или найдите вещь
               </span>
-              <span className="btn p sm">Найти</span>
+              <span className="btn p sm" style={{ flex: 'none' }}>Найти</span>
             </Link>
             <div className="row g16 mt24">
               <Link className="btn" to="/category" style={{ background: '#FFFFFF', color: '#111111' }}>
@@ -86,27 +143,26 @@ export default function CatalogPage() {
               </a>
             </div>
           </div>
-          <div className="col g16 f1">
-            <div className="anim" style={{ height: '470px' }}>
-              <span style={{ fontSize: '14px', color: '#888888', textAlign: 'center', lineHeight: '22px' }}>
-                вещь под задачу
+          <div className="col g16">
+            <Link to={`/model?id=${slide.modelId}`} className="anim" style={{ height: '460px', flexDirection: 'column', gap: '20px', padding: '20px', overflow: 'hidden' }}>
+              <img
+                src={slide.photo}
+                alt={slide.name}
+                style={{ width: '100%', height: '330px', objectFit: 'cover', borderRadius: '10px' }}
+              />
+              <span style={{ fontSize: '14px', color: '#AAAAAA', textAlign: 'center', lineHeight: '22px' }}>
+                <b style={{ color: '#FFFFFF', fontSize: '18px' }}>{slide.name}</b>
                 <br />
-                <b style={{ color: '#FFFFFF', fontSize: '18px' }}>моющий пылесос Karcher SE 4</b>
-                <br />
-                500 ₽ / сутки
+                {slide.price}
               </span>
-            </div>
-            <div className="note">
-              <b style={{ color: '#FFFFFF' }}>Анимация (на этапе дизайна):</b>
-              {' '}каждые 3 секунды меняется конец фразы «Мне нужно…»: отмыть диван → повесить полку → покосить газон → поиграть с друзьями. Справа синхронно меняется вещь: моющий пылесос → перфоратор → газонокосилка → приставка. Полоски под фразой показывают, какая задача сейчас.
-            </div>
+            </Link>
           </div>
         </div>
         <div className="facts">
           <div className="wrap">
             <div className="fx">
-              <b>1 200 вещей</b>
-              <span>в 3 пунктах выдачи</span>
+              <b>{totalModels || '—'} {plural(totalModels, 'модель', 'модели', 'моделей')}</b>
+              <span>в {points.length || '—'} {plural(points.length, 'пункте', 'пунктах', 'пунктах')} выдачи</span>
             </div>
             <div className="fx">
               <b>Залог вернем за 3 дня</b>
@@ -127,146 +183,28 @@ export default function CatalogPage() {
         <div className="row jb ac mt64">
           <h2>Категории</h2>
         </div>
-        <div className="row g24 mt24">
-          <Link to="/category" className="col g12" style={{ width: '220px' }}>
-            <Photo width={220} height={160} label="фото категории" />
-            <div>
-              <h3>Уборка</h3>
-              <div className="s mute mt8" style={{ height: '40px' }}>
-                Моющие пылесосы, пароочистители, мойщики окон
+        <ErrorBox error={error} />
+        <div className="grid5 mt24">
+          {categories.map((c) => (
+            <Link key={c.id} to={`/category?id=${c.id}`} className="cat-card">
+              <Photo width="100%" height={160} label={c.name} src={CATEGORY_PHOTO[c.id]} />
+              <div>
+                <h3>{c.name}</h3>
+                <div className="s mute mt8" style={{ minHeight: '40px' }}>{c.description}</div>
+                <div className="xs light mt8">{c.modelCount} {plural(c.modelCount, 'модель', 'модели', 'моделей')}</div>
               </div>
-              <div className="xs light mt8">48 моделей</div>
-            </div>
-          </Link>
-          <Link to="/category" className="col g12" style={{ width: '220px' }}>
-            <Photo width={220} height={160} label="фото категории" />
-            <div>
-              <h3>Ремонт</h3>
-              <div className="s mute mt8" style={{ height: '40px' }}>
-                Перфораторы, плиткорезы, лазерные уровни
-              </div>
-              <div className="xs light mt8">63 модели</div>
-            </div>
-          </Link>
-          <Link to="/category" className="col g12" style={{ width: '220px' }}>
-            <Photo width={220} height={160} label="фото категории" />
-            <div>
-              <h3>Сад и дача</h3>
-              <div className="s mute mt8" style={{ height: '40px' }}>
-                Газонокосилки, культиваторы, триммеры
-              </div>
-              <div className="xs light mt8">37 моделей</div>
-            </div>
-          </Link>
-          <Link to="/category" className="col g12" style={{ width: '220px' }}>
-            <Photo width={220} height={160} label="фото категории" />
-            <div>
-              <h3>Развлечения</h3>
-              <div className="s mute mt8" style={{ height: '40px' }}>Приставки, VR-шлемы, проекторы</div>
-              <div className="xs light mt8">29 моделей</div>
-            </div>
-          </Link>
-          <Link to="/category" className="col g12" style={{ width: '220px' }}>
-            <Photo width={220} height={160} label="фото категории" />
-            <div>
-              <h3>Туризм</h3>
-              <div className="s mute mt8" style={{ height: '40px' }}>Палатки, SUP-доски, автобоксы</div>
-              <div className="xs light mt8">41 модель</div>
-            </div>
-          </Link>
+            </Link>
+          ))}
         </div>
         <div className="row jb ac mt64">
-          <h2>Популярное в октябре</h2>
+          <h2>Популярное</h2>
           <Link className="s b" to="/category" style={{ textDecoration: 'underline' }}>Смотреть все</Link>
         </div>
-        <div className="row g24 mt24">
-          <Link className="mcard" to="/model">
-            <Photo width={282} height={212} label="фото" />
-            <div className="col g4">
-              <div className="row ac jb">
-                <span className="xs mute">Моющие пылесосы</span>
-                <span className="s">
-                  ★ 4,8{' '}
-                  <span className="light">(126)</span>
-                </span>
-              </div>
-              <div className="ttl">Моющий пылесос Karcher SE 4</div>
-            </div>
-            <div className="col g4">
-              <div className="row ac g8">
-                <span style={{ fontSize: '20px', fontWeight: '700' }} className="num">500 ₽</span>
-                <span className="s mute">/ сутки</span>
-              </div>
-              <div className="s mute num">Залог для вас 3 000 ₽</div>
-            </div>
-            <div className="badge g" style={{ alignSelf: 'flex-start' }}>Свободна сегодня</div>
-          </Link>
-          <Link className="mcard" to="/model">
-            <Photo width={282} height={212} label="фото" />
-            <div className="col g4">
-              <div className="row ac jb">
-                <span className="xs mute">Перфораторы</span>
-                <span className="s">
-                  ★ 4,9{' '}
-                  <span className="light">(318)</span>
-                </span>
-              </div>
-              <div className="ttl">Перфоратор Bosch GBH 2-26 DRE</div>
-            </div>
-            <div className="col g4">
-              <div className="row ac g8">
-                <span style={{ fontSize: '20px', fontWeight: '700' }} className="num">350 ₽</span>
-                <span className="s mute">/ сутки</span>
-              </div>
-              <div className="s mute num">Залог для вас 2 100 ₽</div>
-            </div>
-            <div className="badge g" style={{ alignSelf: 'flex-start' }}>Свободна сегодня</div>
-          </Link>
-          <Link className="mcard" to="/model">
-            <Photo width={282} height={212} label="фото" />
-            <div className="col g4">
-              <div className="row ac jb">
-                <span className="xs mute">Игровые приставки</span>
-                <span className="s">
-                  ★ 4,9{' '}
-                  <span className="light">(210)</span>
-                </span>
-              </div>
-              <div className="ttl">Sony PlayStation 5 Slim + 2 геймпада</div>
-            </div>
-            <div className="col g4">
-              <div className="row ac g8">
-                <span style={{ fontSize: '20px', fontWeight: '700' }} className="num">700 ₽</span>
-                <span className="s mute">/ сутки</span>
-              </div>
-              <div className="s mute num">Залог для вас 3 500 ₽</div>
-            </div>
-            <div className="badge g" style={{ alignSelf: 'flex-start' }}>Свободна сегодня</div>
-          </Link>
-          <Link className="mcard" to="/model">
-            <Photo width={282} height={212} label="фото" />
-            <div className="col g4">
-              <div className="row ac jb">
-                <span className="xs mute">Пароочистители</span>
-                <span className="s">
-                  ★ 4,8{' '}
-                  <span className="light">(97)</span>
-                </span>
-              </div>
-              <div className="ttl">Пароочиститель Karcher SC 4 EasyFix</div>
-            </div>
-            <div className="col g4">
-              <div className="row ac g8">
-                <span style={{ fontSize: '20px', fontWeight: '700' }} className="num">450 ₽</span>
-                <span className="s mute">/ сутки</span>
-              </div>
-              <div className="s mute num">Залог для вас 2 800 ₽</div>
-            </div>
-            <div className="badge g" style={{ alignSelf: 'flex-start' }}>Свободна сегодня</div>
-          </Link>
+        <div className="grid4 mt24">
+          {popular.map((m) => <ModelCard key={m.id} model={m} />)}
         </div>
         <h2 className="mt64" id="how">Как это работает</h2>
-        <div className="row g24 mt24">
+        <div className="grid4 mt24">
           <div className="box pad24" style={{ width: '282px' }}>
             <div className="ava" style={{ background: '#111111', color: '#FFFFFF' }}>1</div>
             <h4 className="mt16">Выберите вещь и даты</h4>

@@ -8,12 +8,14 @@ import com.stripe.model.Charge;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Refund;
+import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentConfirmParams;
 import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.PaymentIntentRetrieveParams;
 import com.stripe.param.RefundCreateParams;
+import com.stripe.param.checkout.SessionCreateParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ru.itmo.sharely.common.ApiException;
@@ -28,6 +30,8 @@ public class StripePaymentGateway implements PaymentGateway {
 
     private static final String MODE = "stripe-test";
     private static final String PAYMENT_INTENT_EVENT = "payment_intent.";
+    private static final String CHECKOUT_SESSION_EVENT = "checkout.session.";
+    private static final String SESSION_PREFIX = "cs_";
 
     private final StripeClient client;
     private final StripeProperties properties;
@@ -57,7 +61,76 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Override
     public GatewayPayment retrieve(String paymentId) {
+        if (paymentId.startsWith(SESSION_PREFIX)) {
+            return call("retrieve-session", () -> fromSession(client.v1().checkout().sessions().retrieve(paymentId)));
+        }
         return call("retrieve", () -> toPayment(fetch(paymentId)));
+    }
+
+    @Override
+    public CheckoutSession checkoutSession(Payment payment, String successUrl, String cancelUrl) {
+        String description = "Sharely, аренда №" + payment.getRentalId();
+        SessionCreateParams params = SessionCreateParams.builder()
+                .setMode(SessionCreateParams.Mode.PAYMENT)
+                .setSuccessUrl(successUrl)
+                .setCancelUrl(cancelUrl)
+                .setClientReferenceId(String.valueOf(payment.getId()))
+                .putMetadata("payment_id", String.valueOf(payment.getId()))
+                .putMetadata("rental_id", String.valueOf(payment.getRentalId()))
+                .putMetadata("type", payment.getType().name())
+                .setPaymentIntentData(SessionCreateParams.PaymentIntentData.builder()
+                        .setDescription(description)
+                        .putMetadata("payment_id", String.valueOf(payment.getId()))
+                        .putMetadata("rental_id", String.valueOf(payment.getRentalId()))
+                        .putMetadata("type", payment.getType().name())
+                        .build())
+                .addLineItem(SessionCreateParams.LineItem.builder()
+                        .setQuantity(1L)
+                        .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
+                                .setCurrency(properties.currency())
+                                .setUnitAmount(minorUnits(payment.getAmount()))
+                                .setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
+                                        .setName(description)
+                                        .build())
+                                .build())
+                        .build())
+                .build();
+        try {
+            Session session = client.v1().checkout().sessions().create(params);
+            return new CheckoutSession(session.getId(), session.getUrl(), Payment.Status.PENDING);
+        } catch (StripeException e) {
+            log.atError()
+                    .addKeyValue("operation", "checkout-session")
+                    .addKeyValue("stripeCode", e.getCode())
+                    .addKeyValue("stripeRequestId", e.getRequestId())
+                    .log("Ошибка вызова Stripe");
+            throw new PaymentGatewayException("Ошибка платежного шлюза: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void cancel(String paymentId) {
+        try {
+            if (paymentId.startsWith(SESSION_PREFIX)) {
+                client.v1().checkout().sessions().expire(paymentId);
+            } else {
+                client.v1().paymentIntents().cancel(paymentId);
+            }
+        } catch (StripeException e) {
+
+            log.atWarn()
+                    .addKeyValue("stripePaymentId", paymentId)
+                    .addKeyValue("stripeCode", e.getCode())
+                    .log("Stripe не отменил платеж");
+        }
+    }
+
+    private GatewayPayment fromSession(Session session) throws StripeException {
+        if (session.getPaymentIntent() != null) {
+            return toPayment(fetch(session.getPaymentIntent()));
+        }
+        Payment.Status status = "expired".equals(session.getStatus()) ? Payment.Status.FAILED : Payment.Status.PENDING;
+        return new GatewayPayment(session.getId(), null, status, null);
     }
 
     @Override
@@ -105,6 +178,12 @@ public class StripePaymentGateway implements PaymentGateway {
                 .addKeyValue("stripeEventId", event.getId())
                 .addKeyValue("stripeEventType", event.getType())
                 .log("Получено событие Stripe");
+        if (event.getType().startsWith(CHECKOUT_SESSION_EVENT)) {
+
+            return event.getDataObjectDeserializer().getObject()
+                    .filter(Session.class::isInstance)
+                    .map(object -> ((Session) object).getId());
+        }
         if (!event.getType().startsWith(PAYMENT_INTENT_EVENT)) {
             return Optional.empty();
         }

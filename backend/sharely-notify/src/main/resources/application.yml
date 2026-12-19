@@ -6,7 +6,20 @@ spring:
     name: sharely-notify
   config:
     import: classpath:sharely-common.yml
+  mail:
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 sharely:
+  security:
+    remote-user-state: true
   events:
     receiver-enabled: true
+    grpc-port: ${GRPC_PORT:0}

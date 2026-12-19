@@ -23,8 +23,10 @@ if pgrep -f 'sharely-.*\.jar' > /dev/null; then
     exit 1
 fi
 
-JAVA_OPTS_CORE="-Xmx384m -XX:MaxMetaspaceSize=128m"
-JAVA_OPTS_SVC="-Xmx160m -XX:MaxMetaspaceSize=96m"
+unset _JAVA_OPTIONS
+JVM_COMMON="-XX:+UseSerialGC -XX:CICompilerCount=2 -Xss256k"
+JAVA_OPTS_CORE="$JVM_COMMON -Xmx384m -XX:MaxMetaspaceSize=128m"
+JAVA_OPTS_SVC="$JVM_COMMON -Xmx160m -XX:MaxMetaspaceSize=96m"
 
 echo "Запускаю sharely-core (порт 19080)"
 nohup java $JAVA_OPTS_CORE -jar sharely-core-1.0.0.jar > core.log 2>&1 &
@@ -45,9 +47,10 @@ done
 for svc in payment rating notify; do
     echo "Запускаю sharely-$svc"
     nohup java $JAVA_OPTS_SVC -jar "sharely-$svc-1.0.0.jar" > "$svc.log" 2>&1 &
+    sleep 10
 done
 
-sleep 25
+sleep 15
 echo "--- Процессы (RSS в КБ) ---"
 ps -U "$(id -un)" -o pid,rss,command | grep '[s]harely-.*\.jar'
 echo "--- Порты ---"

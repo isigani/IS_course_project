@@ -17,6 +17,8 @@ public class RentalScheduler {
         try {
             int confirmed = automation.confirmPaid();
             int extended = automation.applyPaidExtensions();
+            int extensionsExpired = automation.expireUnpaidExtensions();
+            int debtsPaid = automation.settlePaidDebts();
             int boughtOut = automation.completePaidBuyouts();
             automation.expireUnpaid();
             int refunded = automation.refundCancelledPayments();
@@ -24,10 +26,12 @@ public class RentalScheduler {
             int reminded = automation.remindEnding();
             int overdue = automation.markOverdue();
             int blocked = automation.blockNotReturned();
-            if (confirmed + extended + boughtOut + refunded + noShows + reminded + overdue + blocked > 0) {
+            if (confirmed + extended + extensionsExpired + debtsPaid + boughtOut + refunded + noShows + reminded + overdue + blocked > 0) {
                 log.atInfo()
                         .addKeyValue("confirmed", confirmed)
                         .addKeyValue("extended", extended)
+                        .addKeyValue("extensionsExpired", extensionsExpired)
+                        .addKeyValue("debtsPaid", debtsPaid)
                         .addKeyValue("boughtOut", boughtOut)
                         .addKeyValue("refunded", refunded)
                         .addKeyValue("noShows", noShows)

@@ -8,6 +8,7 @@ import ru.itmo.sharely.rating.dto.RatingDto;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,23 +23,48 @@ public class ClientRatingRepository {
     private final JdbcClient jdbc;
 
     public Optional<Long> clientOfRental(long rentalId) {
-        return jdbc.sql("SELECT client_id FROM rental WHERE id = ?")
+        return jdbc.sql("SELECT client_id FROM rental_client WHERE rental_id = ?")
                 .param(rentalId).query(Long.class).optional();
     }
 
+    public boolean rentalClosed(long rentalId) {
+        return jdbc.sql("SELECT closed FROM rental_client WHERE rental_id = ?")
+                .param(rentalId).query(Boolean.class).optional().orElse(false);
+    }
+
     public Optional<Long> clientOfUser(long userId) {
-        return jdbc.sql("SELECT id FROM client_profile WHERE user_id = ?")
+        return jdbc.sql("SELECT client_id FROM client_rating WHERE user_id = ?")
                 .param(userId).query(Long.class).optional();
     }
 
     public Optional<Integer> lockRating(long clientId) {
-        return jdbc.sql("SELECT rating FROM client_profile WHERE id = ? FOR UPDATE")
+        return jdbc.sql("SELECT rating FROM client_rating WHERE client_id = ? FOR UPDATE")
                 .param(clientId).query(Integer.class).optional();
     }
 
     public void updateRating(long clientId, int rating) {
-        jdbc.sql("UPDATE client_profile SET rating = ? WHERE id = ?")
+        jdbc.sql("UPDATE client_rating SET rating = ? WHERE client_id = ?")
                 .params(rating, clientId).update();
+    }
+
+    public void upsertClient(long clientId, long userId, Integer rating, OffsetDateTime bookingBlockedUntil) {
+        jdbc.sql("""
+                        INSERT INTO client_rating (client_id, user_id, rating, booking_blocked_until)
+                        VALUES (?, ?, COALESCE(?, 50), ?)
+                        ON CONFLICT (client_id) DO UPDATE
+                        SET user_id = EXCLUDED.user_id,
+                            booking_blocked_until = EXCLUDED.booking_blocked_until""")
+                .params(clientId, userId, rating, bookingBlockedUntil)
+                .update();
+    }
+
+    public void rememberRental(long rentalId, long clientId, boolean closed) {
+        jdbc.sql("""
+                        INSERT INTO rental_client (rental_id, client_id, closed) VALUES (?, ?, ?)
+                        ON CONFLICT (rental_id) DO UPDATE
+                        SET closed = rental_client.closed OR EXCLUDED.closed""")
+                .params(rentalId, clientId, closed)
+                .update();
     }
 
     public Optional<BigDecimal> settingNumber(String key) {
@@ -48,14 +74,14 @@ public class ClientRatingRepository {
 
     public Optional<RatingDto.Summary> summary(long clientId) {
         return jdbc.sql("""
-                        SELECT cp.id, cp.rating, cp.booking_blocked_until IS NOT NULL
-                                   AND cp.booking_blocked_until > NOW() AS blocked,
+                        SELECT cr.client_id, cr.rating, cr.booking_blocked_until IS NOT NULL
+                                   AND cr.booking_blocked_until > NOW() AS blocked,
                                %s
-                        FROM client_profile cp
-                        JOIN trust_level tl ON tl.id = cp.trust_level_id
-                        WHERE cp.id = ?""".formatted(LEVEL_COLUMNS))
+                        FROM client_rating cr
+                        JOIN trust_level tl ON cr.rating BETWEEN tl.min_rating AND tl.max_rating
+                        WHERE cr.client_id = ?""".formatted(LEVEL_COLUMNS))
                 .param(clientId)
-                .query((rs, row) -> RatingDto.Summary.of(rs.getLong("id"), rs.getInt("rating"),
+                .query((rs, row) -> RatingDto.Summary.of(rs.getLong("client_id"), rs.getInt("rating"),
                         rs.getBoolean("blocked"), level(rs), nextLevel(rs.getInt("max_rating")).orElse(null)))
                 .optional();
     }

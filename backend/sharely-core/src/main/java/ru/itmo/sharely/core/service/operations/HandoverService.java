@@ -81,9 +81,7 @@ public class HandoverService {
             throw ApiException.conflict("Принять можно только выданное оборудование, текущий статус "
                     + rental.getStatus());
         }
-        if (buyouts.pending(rental)) {
-            throw ApiException.conflict("Клиент оформляет выкуп: дождитесь оплаты или попросите отменить выкуп");
-        }
+        buyouts.cancelPendingForReturn(rental);
         HandoverAct act = act(rental, employee, HandoverAct.Type.RETURN, request.completeness(), request.comment(),
                 request.photoUrls());
         OffsetDateTime now = OffsetDateTime.now();

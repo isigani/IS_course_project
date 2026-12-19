@@ -60,7 +60,7 @@ export default function MapPage() {
                 <div className="b s">03 Поиск по задаче</div>
                 <div className="xs mute mt4">search.html</div>
               </Link>
-              <Link className="box pad16" style={{ width: '282px' }} to="/model">
+              <Link className="box pad16" style={{ width: '282px' }} to="/category">
                 <div className="b s">04 Карточка модели</div>
                 <div className="xs mute mt4">model.html</div>
               </Link>

@@ -32,7 +32,7 @@ class CabinetIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        EmbeddedDatabase.register(registry);
+        EmbeddedDatabase.registerService(registry, "notify");
     }
 
     @Autowired
